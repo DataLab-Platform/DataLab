@@ -127,6 +127,14 @@ class DataLabOptions(SigimaXOptions):
                 "dedicated file of the user profile)."
             ),
         )
+        self.mcp_autostart = TypedOptionField(
+            self,
+            "mcp_autostart",
+            category="main",
+            default=False,
+            expected_type=bool,
+            description="If True, start the MCP server when DataLab opens.",
+        )
         self.mcp_auto_approve = TypedOptionField(
             self,
             "mcp_auto_approve",

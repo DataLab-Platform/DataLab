@@ -86,6 +86,7 @@ from datalab.gui.processor.base import FeatureNotFoundError
 from datalab.gui.processor.preview import PreviewExecutorCache
 from datalab.gui.settings import AI_OPTION_NAMES, edit_settings
 from datalab.gui.welcome import WelcomePanel
+from datalab.mcpserver import MCP_AVAILABLE, mcp_unavailable_message
 from datalab.mcpserver.actions import McpActions
 from datalab.objectmodel import (
     UUID_REGEX,
@@ -973,6 +974,18 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
                 self.start_webapi_server()
             except Exception as e:  # pylint: disable=broad-exception-caught
                 print(f"Warning: Failed to auto-start WebAPI server: {e}")
+        mcp_enabled = os.environ.get("DATALAB_MCP_ENABLED") == "1"
+        if mcp_enabled or Conf.mcp_autostart.get(False):
+            if MCP_AVAILABLE:
+                try:
+                    assert self.mcp_actions is not None
+                    self.mcp_actions.controller.start()
+                except Exception:  # pylint: disable=broad-exception-caught
+                    logging.getLogger(__name__).exception(
+                        "Failed to auto-start the MCP server"
+                    )
+            elif mcp_enabled:
+                logging.getLogger(__name__).warning("%s", mcp_unavailable_message())
 
     def take_menu_screenshots(self) -> None:  # pragma: no cover
         """Take menu screenshots"""

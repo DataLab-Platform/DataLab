@@ -102,6 +102,14 @@ class MainSettings(gds.DataSet):
             "<br>When disabled (default), a new token is created at each start."
         ),
     )
+    mcp_autostart = gds.BoolItem(
+        "",
+        _("Start the MCP server automatically"),
+        help=_(
+            "Start the server for external assistants when DataLab opens. "
+            "<br>Disabled by default."
+        ),
+    )
     mcp_auto_approve = gds.BoolItem(
         "",
         _("Approve external assistant calls automatically"),

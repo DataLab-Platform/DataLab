@@ -11,11 +11,15 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import socket
+import subprocess
+import sys
 import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -26,15 +30,21 @@ pytest.importorskip("mcp")
 
 # pylint: disable=wrong-import-position,wrong-import-order
 import httpx  # noqa: E402
-from mcp import ClientSession  # noqa: E402
+from mcp import ClientSession, types  # noqa: E402
+from mcp.client.stdio import StdioServerParameters, stdio_client  # noqa: E402
 from mcp.client.streamable_http import streamable_http_client  # noqa: E402
+from sigimax.mainwindow import SGMXMainWindow  # noqa: E402
 
 from datalab.aiassistant.tools.builtin import build_default_registry  # noqa: E402
 from datalab.aiassistant.widgets.toolconfirmdialog import (  # noqa: E402
     ToolConfirmDialog,
 )
 from datalab.config import Conf  # noqa: E402
-from datalab.mcpserver import auth  # noqa: E402
+from datalab.gui import main as main_module  # noqa: E402
+from datalab.mcpserver import app as app_module  # noqa: E402
+from datalab.mcpserver import auth, connection  # noqa: E402
+from datalab.mcpserver import controller as controller_module
+from datalab.mcpserver.actions import bridge_command, stdio_configuration  # noqa: E402
 from datalab.mcpserver.controller import McpServerController  # noqa: E402
 from datalab.mcpserver.policy import EXCLUDED_TOOLS  # noqa: E402
 from datalab.objectmodel import get_uuid  # noqa: E402
@@ -43,9 +53,14 @@ from datalab.tests import datalab_test_app_context  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def _isolated_server(tmp_path, monkeypatch):
-    """Keep the user's token file untouched and use the preferred port."""
+    """Keep the user's token and connection files untouched."""
     monkeypatch.setattr(auth, "get_token_file_path", lambda: str(tmp_path / "token"))
+    monkeypatch.setattr(
+        controller_module, "get_connection_file_path", lambda: tmp_path / "connection"
+    )
     monkeypatch.delenv("DATALAB_MCP_PORT", raising=False)
+    monkeypatch.delenv("DATALAB_MCP_TOKEN", raising=False)
+    monkeypatch.delenv("DATALAB_MCP_ENABLED", raising=False)
 
 
 class Confirmations:
@@ -334,10 +349,384 @@ def test_persistent_token() -> None:
     assert auth.get_token(persistent=False) != session
 
 
+def test_connection_file_lifecycle() -> None:
+    """Starting, renewing and stopping keep the bridge connection current."""
+    with datalab_test_app_context(console=False) as win:
+        controller = McpServerController(win)
+        controller.start()
+        path = controller.connection_file
+        first = connection.read_connection(path)
+        assert (first.url, first.token, first.pid) == (
+            controller.url,
+            controller.token,
+            os.getpid(),
+        )
+        token = controller.renew_token()
+        assert connection.read_connection(path).token == token != first.token
+        controller.stop()
+        assert not path.exists()
+
+
+def test_stop_preserves_another_instance_connection() -> None:
+    with datalab_test_app_context(console=False) as win:
+        controller = McpServerController(win)
+        controller.start()
+        path = controller.connection_file
+        replacement = connection.ConnectionInfo(
+            url="http://127.0.0.1:18091/mcp",
+            token="other-instance-token",
+            pid=2147483647,
+            version="1",
+        )
+        connection.write_connection(path, replacement)
+        controller.stop()
+        assert json.loads(path.read_text(encoding="utf-8"))["pid"] == replacement.pid
+
+
+def test_connection_write_failure_stops_server(monkeypatch) -> None:
+    def fail_write(_path, _info) -> None:
+        raise PermissionError("test connection file failure")
+
+    with datalab_test_app_context(console=False) as win:
+        controller = McpServerController(win)
+        monkeypatch.setattr(connection, "write_connection", fail_write)
+        with pytest.raises(RuntimeError, match="Could not write"):
+            controller.start()
+        assert not controller.is_running
+
+
+def test_renewal_write_failure_preserves_the_previous_token(monkeypatch) -> None:
+    def fail_write(_path, _info) -> None:
+        raise PermissionError("test connection file failure")
+
+    with datalab_test_app_context(console=False) as win:
+        Conf.mcp_persistent_token.set(True)
+        with running_server(win) as controller:
+            previous = controller.token
+            monkeypatch.setattr(connection, "write_connection", fail_write)
+            with pytest.raises(PermissionError, match="test connection file failure"):
+                controller.renew_token()
+            assert controller.token == previous
+            assert (
+                connection.read_connection(controller.connection_file).token == previous
+            )
+            assert auth.get_token(persistent=True) == previous
+            assert not call_tool(controller, "list_objects").isError
+
+
+def test_stdio_bridge(confirmations: Confirmations, caplog) -> None:
+    """Relay discovery and calls, including a token renewal and client identity."""
+    with datalab_test_app_context(console=False) as win:
+        x = np.arange(64) / 64.0
+        uuid = add_signal(win, "Bridge signal", x, np.sin(2 * np.pi * 8 * x))
+        with running_server(win) as controller:
+
+            async def run() -> tuple[set[str], object, object]:
+                params = StdioServerParameters(
+                    command=sys.executable,
+                    args=[
+                        "-m",
+                        "datalab.mcpserver",
+                        "--connection-file",
+                        str(controller.connection_file),
+                    ],
+                    env={"PYTHONPATH": os.environ.get("PYTHONPATH", "")},
+                )
+                async with stdio_client(params) as streams:
+                    async with ClientSession(
+                        streams[0],
+                        streams[1],
+                        client_info=types.Implementation(
+                            name="DataLab bridge test client", version="1"
+                        ),
+                    ) as session:
+                        await session.initialize()
+                        tools = {
+                            tool.name for tool in (await session.list_tools()).tools
+                        }
+                        listing = await session.call_tool("list_objects", {})
+                        controller.renew_token()
+                        applied = await session.call_tool(
+                            "apply_operation", {"name": "fft", "target_uuids": [uuid]}
+                        )
+                        return tools, listing, applied
+
+            tools, listing, applied = run_in_client_thread(run)
+        assert tools == set(build_default_registry().tools) - set(EXCLUDED_TOOLS)
+        assert not listing.isError
+        assert not applied.isError
+        assert confirmations.calls[0][2] == "DataLab bridge test client"
+        assert "Error in standalone SSE writer" not in caplog.text
+
+
+def test_stdio_request_during_token_renewal(monkeypatch) -> None:
+    """A request racing with token renewal remains on the same connection."""
+    written = threading.Event()
+    release = threading.Event()
+    retry_rejected = threading.Event()
+    rejections = 0
+    handle_request = app_module.AuthMiddleware.__call__
+
+    async def observe_request(middleware, scope, receive, send) -> None:
+        async def observe_response(message) -> None:
+            nonlocal rejections
+            if (
+                scope["type"] == "http"
+                and scope["method"] == "POST"
+                and written.is_set()
+                and message["type"] == "http.response.start"
+                and message["status"] == 403
+            ):
+                rejections += 1
+                if rejections >= 2:
+                    retry_rejected.set()
+            await send(message)
+
+        await handle_request(middleware, scope, receive, observe_response)
+
+    monkeypatch.setattr(app_module.AuthMiddleware, "__call__", observe_request)
+    with datalab_test_app_context(console=False) as win:
+        controller = McpServerController(win)
+        controller.start()
+        write_connection = controller._write_connection
+
+        def pause_after_write(token: str) -> None:
+            write_connection(token)
+            written.set()
+            if not release.wait(timeout=10):
+                raise TimeoutError("Token renewal was not released")
+
+        monkeypatch.setattr(controller, "_write_connection", pause_after_write)
+
+        async def run() -> list[str]:
+            params = StdioServerParameters(
+                command=sys.executable,
+                args=[
+                    "-m",
+                    "datalab.mcpserver",
+                    "--connection-file",
+                    str(controller.connection_file),
+                ],
+                env={"PYTHONPATH": os.environ.get("PYTHONPATH", "")},
+            )
+            async with stdio_client(params) as streams:
+                async with ClientSession(streams[0], streams[1]) as session:
+                    await session.initialize()
+                    await session.list_tools()
+                    renewal = asyncio.create_task(
+                        asyncio.to_thread(controller.renew_token)
+                    )
+                    try:
+                        assert await asyncio.to_thread(written.wait, 5)
+                        call = asyncio.create_task(session.list_tools())
+                        await asyncio.to_thread(retry_rejected.wait, 2)
+                        release.set()
+                        return [tool.name for tool in (await call).tools]
+                    finally:
+                        release.set()
+                        await asyncio.wait_for(renewal, 10)
+
+        try:
+            assert "list_objects" in run_in_client_thread(run)
+        finally:
+            release.set()
+            controller.stop()
+
+
+@pytest.mark.parametrize("ping_first", [False, True])
+def test_stdio_ping_before_initialization_completes(ping_first: bool) -> None:
+    """A client may send a ping before the initialization response arrives."""
+    with datalab_test_app_context(console=False) as win:
+        with running_server(win) as controller:
+
+            async def run() -> tuple[list[dict], int | None, str]:
+                process = await asyncio.create_subprocess_exec(
+                    sys.executable,
+                    "-m",
+                    "datalab.mcpserver",
+                    "--connection-file",
+                    str(controller.connection_file),
+                    stdin=asyncio.subprocess.PIPE,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                )
+                assert process.stdin and process.stdout and process.stderr
+                initialize = {
+                    "jsonrpc": "2.0",
+                    "id": 0,
+                    "method": "initialize",
+                    "params": {
+                        "protocolVersion": "2025-11-25",
+                        "capabilities": {},
+                        "clientInfo": {"name": "Early ping client", "version": "1"},
+                    },
+                }
+                ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+                responses = []
+
+                async def receive(count: int) -> None:
+                    for _index in range(count):
+                        line = await asyncio.wait_for(process.stdout.readline(), 15)
+                        if not line:
+                            return
+                        responses.append(json.loads(line))
+
+                try:
+                    if ping_first:
+                        process.stdin.write((json.dumps(ping) + "\n").encode())
+                        await process.stdin.drain()
+                        await receive(1)
+                        if responses:
+                            process.stdin.write(
+                                (json.dumps(initialize) + "\n").encode()
+                            )
+                            await process.stdin.drain()
+                            await receive(1)
+                    else:
+                        process.stdin.write(
+                            (
+                                json.dumps(initialize) + "\n" + json.dumps(ping) + "\n"
+                            ).encode()
+                        )
+                        await process.stdin.drain()
+                        await receive(2)
+                    if len(responses) == 2:
+                        initialized = {
+                            "jsonrpc": "2.0",
+                            "method": "notifications/initialized",
+                        }
+                        pings = [
+                            {"jsonrpc": "2.0", "id": index, "method": "ping"}
+                            for index in range(2, 12)
+                        ]
+                        process.stdin.write(
+                            "".join(
+                                json.dumps(message) + "\n"
+                                for message in [initialized, *pings]
+                            ).encode()
+                        )
+                        await process.stdin.drain()
+                        await receive(len(pings))
+                finally:
+                    process.stdin.close()
+                    try:
+                        await asyncio.wait_for(process.wait(), 10)
+                    except asyncio.TimeoutError:
+                        process.terminate()
+                        await process.wait()
+                return (
+                    responses,
+                    process.returncode,
+                    (await process.stderr.read()).decode(),
+                )
+
+            responses, exit_code, stderr = run_in_client_thread(run, timeout=40)
+            assert exit_code == 0, stderr
+            assert {response["id"] for response in responses} == set(range(12))
+            assert len(responses) == 12
+            assert all("result" in response for response in responses)
+
+
+@pytest.mark.parametrize("stop_server", [False, True])
+def test_bridge_exits_when_client_or_server_stops(stop_server: bool, caplog) -> None:
+    """A disconnected assistant exits cleanly; a stopped server is an error."""
+    with datalab_test_app_context(console=False) as win:
+        controller = McpServerController(win)
+        controller.start()
+        process = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "datalab.mcpserver",
+                "--connection-file",
+                str(controller.connection_file),
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            assert process.stdin is not None and process.stdout is not None
+            process.stdin.write(
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": 1,
+                        "method": "initialize",
+                        "params": {
+                            "protocolVersion": "2025-06-18",
+                            "capabilities": {},
+                            "clientInfo": {"name": "exit test", "version": "1"},
+                        },
+                    }
+                )
+                + "\n"
+            )
+            process.stdin.flush()
+            received: list[str] = []
+            reader = threading.Thread(
+                target=lambda: received.append(process.stdout.readline()), daemon=True
+            )
+            reader.start()
+            reader.join(timeout=15)
+            assert not reader.is_alive(), "Bridge did not answer initialize"
+            assert json.loads(received[0])["id"] == 1
+            if stop_server:
+                controller.stop()
+            else:
+                process.stdin.close()
+            assert process.wait(timeout=15) == (1 if stop_server else 0)
+            assert process.stderr is not None
+            stderr = process.stderr.read()
+            if stop_server:
+                assert "server has stopped" in stderr
+            else:
+                assert stderr == ""
+            assert "Error in standalone SSE writer" not in caplog.text
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                process.wait(timeout=10)
+            controller.stop()
+
+
+def test_bridge_waits_for_server() -> None:
+    with datalab_test_app_context(console=False) as win:
+        controller = McpServerController(win)
+        process = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "datalab.mcpserver",
+                "--connection-file",
+                str(controller.connection_file),
+                "--check",
+                "--wait",
+                "15",
+            ],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            time.sleep(0.5)
+            assert process.poll() is None
+            controller.start()
+            stdout, stderr = process.communicate(timeout=20)
+            assert process.returncode == 0
+            assert stdout == ""
+            assert "token accepted" in stderr
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                process.wait(timeout=10)
+            controller.stop()
+
+
 @pytest.mark.usefixtures("confirmations")
 def test_connection_dialog() -> None:
-    """The dialog starts and stops the server and gives the VS Code
-    configuration, without the token; closing DataLab stops the server."""
+    """Both configurations are portable and never contain the server token."""
     # pylint: disable=protected-access
     with datalab_test_app_context(console=False) as win:
         actions = win.mcp_actions
@@ -346,24 +735,152 @@ def test_connection_dialog() -> None:
         win.aiassistantpanel.mcp_button.click()
         dialog = actions._dialog
         assert dialog.isVisible()
+        config = json.loads(dialog._config_edit.toPlainText())
+        server = config["mcpServers"]["datalab"]
+        assert server["type"] == "stdio"
+        assert Path(server["command"]).is_absolute()
+        assert Path(server["command"]).is_file()
+        assert "pythonw" not in server["command"].lower()
+        assert dialog._copy_config_button.isEnabled()
         dialog._toggle_server()
         controller = actions.controller
         assert controller.is_running
         config = json.loads(dialog._config_edit.toPlainText())
-        server = config["servers"]["datalab"]
+        assert set(config) == {"mcpServers"}
+        server = config["mcpServers"]["datalab"]
+        assert server["type"] == "stdio"
+        assert server["args"] == ["--connection-file", str(controller.connection_file)]
+        assert controller.token not in dialog._config_edit.toPlainText()
+        assert "${input:" not in dialog._config_edit.toPlainText()
+        dialog._method_box.setCurrentIndex(1)
+        config = json.loads(dialog._config_edit.toPlainText())
+        server = config["mcpServers"]["datalab"]
         assert server["type"] == "http" and server["url"] == controller.url
+        assert server["headers"]["Authorization"] == "Bearer ${DATALAB_MCP_TOKEN}"
         assert controller.token not in dialog._config_edit.toPlainText()
         assert dialog._token_edit.text() == controller.token
+        assert "stable token" in dialog._token_hint.text()
+        dialog._autostart_box.setChecked(True)
+        assert Conf.mcp_autostart.get(False)
         result = call_tool(controller, "list_objects")
         assert not result.isError
         dialog._toggle_server()
         assert not controller.is_running
         assert dialog._config_edit.toPlainText() == ""
+        dialog._method_box.setCurrentIndex(0)
+        assert json.loads(dialog._config_edit.toPlainText())["mcpServers"]["datalab"]
         dialog._toggle_server()
         url = controller.url
     assert not controller.is_running
     with pytest.raises(httpx.ConnectError):
         httpx.post(url, json={}, timeout=5)
+
+
+def test_stdio_configuration_uses_default_path_without_arguments() -> None:
+    command = bridge_command()
+    assert command is not None
+    config = json.loads(
+        stdio_configuration(command, connection.default_connection_file())
+    )
+    assert config["mcpServers"]["datalab"]["args"] == []
+
+
+@pytest.mark.skipif(
+    sys.platform != "linux", reason="XDG configuration is Linux-specific"
+)
+def test_nondefault_xdg_configuration_path(monkeypatch, tmp_path) -> None:
+    from datalab.config import get_config_path  # pylint: disable=import-outside-toplevel
+
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    path = Path(get_config_path(connection.CONNECTION_FILE_NAME))
+    assert path != connection.default_connection_file()
+    command = bridge_command()
+    assert command is not None
+    config = json.loads(stdio_configuration(command, path))
+    assert config["mcpServers"]["datalab"]["args"] == ["--connection-file", str(path)]
+
+
+def test_http_configuration_warns_about_fallback_port() -> None:
+    with datalab_test_app_context(console=False) as win:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as busy:
+            busy.bind(("127.0.0.1", 0))
+            busy.listen()
+            preferred = busy.getsockname()[1]
+            Conf.mcp_port.set(preferred)
+            win.mcp_actions.show_dialog()
+            dialog = win.mcp_actions._dialog
+            dialog._method_box.setCurrentIndex(1)
+            win.mcp_actions.controller.start()
+            assert "instead of the preferred port" in dialog._token_hint.text()
+            assert str(preferred) in dialog._token_hint.text()
+            config = json.loads(dialog._config_edit.toPlainText())
+            assert (
+                config["mcpServers"]["datalab"]["url"] == win.mcp_actions.controller.url
+            )
+
+
+@pytest.mark.parametrize("token", ["", "short", "x" * 31, "x" * 31 + " "])
+def test_invalid_environment_token_is_refused(monkeypatch, token: str) -> None:
+    monkeypatch.setenv("DATALAB_MCP_TOKEN", token)
+    with datalab_test_app_context(console=False) as win:
+        controller = McpServerController(win)
+        with pytest.raises(ValueError, match="at least 32"):
+            controller.start()
+        assert not controller.is_running
+
+
+def test_environment_token_cannot_be_renewed(monkeypatch) -> None:
+    token = "test-token-" + "x" * 32
+    monkeypatch.setenv("DATALAB_MCP_TOKEN", token)
+    with datalab_test_app_context(console=False) as win:
+        actions = win.mcp_actions
+        actions.show_dialog()
+        actions.controller.start()
+        assert actions.controller.token == token
+        assert (
+            connection.read_connection(actions.controller.connection_file).token
+            == token
+        )
+        assert not actions._dialog._renew_button.isEnabled()
+        assert "DATALAB_MCP_TOKEN" in actions._dialog._renew_button.toolTip()
+        with pytest.raises(RuntimeError, match="DATALAB_MCP_TOKEN"):
+            actions.controller.renew_token()
+
+
+@pytest.mark.parametrize("source", ["option", "environment"])
+def test_mcp_autostart(monkeypatch, source: str) -> None:
+    monkeypatch.setattr(SGMXMainWindow, "execute_post_show_actions", lambda _self: None)
+    with datalab_test_app_context(console=False) as win:
+        if source == "option":
+            Conf.mcp_autostart.set(True)
+        else:
+            monkeypatch.setenv("DATALAB_MCP_ENABLED", "1")
+        win.execute_post_show_actions()
+        assert win.mcp_actions.controller.is_running
+
+
+def test_mcp_autostart_failure_is_logged(monkeypatch, caplog) -> None:
+    monkeypatch.setattr(SGMXMainWindow, "execute_post_show_actions", lambda _self: None)
+    monkeypatch.setenv("DATALAB_MCP_ENABLED", "1")
+    with datalab_test_app_context(console=False) as win:
+
+        def fail_start() -> None:
+            raise RuntimeError("test startup failure")
+
+        monkeypatch.setattr(win.mcp_actions.controller, "start", fail_start)
+        win.execute_post_show_actions()
+        assert "Failed to auto-start the MCP server" in caplog.text
+        assert "test startup failure" in caplog.text
+
+
+def test_mcp_autostart_without_sdk(monkeypatch, caplog) -> None:
+    monkeypatch.setattr(SGMXMainWindow, "execute_post_show_actions", lambda _self: None)
+    monkeypatch.setattr(main_module, "MCP_AVAILABLE", False)
+    monkeypatch.setenv("DATALAB_MCP_ENABLED", "1")
+    with datalab_test_app_context(console=False) as win:
+        win.execute_post_show_actions()
+        assert not win.mcp_actions.controller.is_running
+        assert "pip install datalab-platform[mcp]" in caplog.text
 
 
 def test_auto_approve(confirmations: Confirmations) -> None:

@@ -6042,6 +6042,12 @@ msgstr "Jeton MCP persistant"
 msgid "When enabled, the MCP server keeps the same token between sessions, <br>so that the configuration of external assistants does not change.<br>The token is stored in a dedicated file of your user profile.<br>When disabled (default), a new token is created at each start."
 msgstr "Si cette option est activée, le serveur MCP conserve le même jeton d'une session à l'autre, <br>afin que la configuration des assistants externes ne change pas.<br>Le jeton est enregistré dans un fichier dédié de votre profil utilisateur.<br>Si elle est désactivée (par défaut), un nouveau jeton est créé à chaque démarrage."
 
+msgid "Start the MCP server automatically"
+msgstr "Démarrer automatiquement le serveur MCP"
+
+msgid "Start the server for external assistants when DataLab opens. <br>Disabled by default."
+msgstr "Démarrer le serveur pour les assistants externes à l'ouverture de DataLab. <br>Désactivé par défaut."
+
 msgid "The MCP server needs the 'mcp' package: install it with 'pip install datalab-platform[mcp]'."
 msgstr "Le serveur MCP nécessite le paquet 'mcp' : installez-le avec 'pip install datalab-platform[mcp]'."
 
@@ -6060,8 +6066,20 @@ msgstr "Remplacer le jeton : les assistants utilisant l'ancien jeton sont refus�
 msgid "Show token"
 msgstr "Afficher le jeton"
 
-msgid "VS Code configuration (.vscode/mcp.json), prompting for the token:"
-msgstr "Configuration de VS Code (.vscode/mcp.json), qui demande le jeton :"
+msgid "Connection method:"
+msgstr "Méthode de connexion :"
+
+msgid "Stdio bridge (recommended)"
+msgstr "Pont stdio (recommandé)"
+
+msgid "HTTP with environment token"
+msgstr "HTTP avec un jeton d'environnement"
+
+msgid "VS Code: save this in .mcp.json at the workspace root, or use MCP: Add Server > Copilot Global for your user configuration."
+msgstr "VS Code : enregistrez cette configuration dans .mcp.json à la racine de l'espace de travail, ou utilisez MCP: Add Server > Copilot Global pour votre configuration utilisateur."
+
+msgid "Start the MCP server automatically when DataLab opens"
+msgstr "Démarrer automatiquement le serveur MCP à l'ouverture de DataLab"
 
 msgid "Copy configuration"
 msgstr "Copier la configuration"
@@ -6081,11 +6099,24 @@ msgstr "Statut : arrêté"
 msgid "Start server"
 msgstr "Démarrer le serveur"
 
-msgid "The token is persistent: it stays the same when DataLab restarts (see the settings)."
-msgstr "Le jeton est persistant : il reste le même au redémarrage de DataLab (voir les préférences)."
+msgid "The token is set by DATALAB_MCP_TOKEN and cannot be renewed here."
+msgstr "Le jeton est défini par DATALAB_MCP_TOKEN et ne peut pas être renouvelé ici."
 
-msgid "The token changes at each start of the server (see the settings to keep it). VS Code keeps the token entered: to enter the new one, hover over the token input in mcp.json and choose Edit."
-msgstr "Le jeton change à chaque démarrage du serveur (voir les préférences pour le conserver). VS Code conserve le jeton saisi : pour saisir le nouveau, survolez l'entrée du jeton dans mcp.json et choisissez Edit."
+msgid "The bridge reads the connection file and follows token and port changes. Start DataLab on the same computer as the assistant."
+msgstr "Le pont lit le fichier de connexion et suit les changements de jeton et de port. Démarrez DataLab sur le même ordinateur que l'assistant."
+
+msgid "The datalab-mcp console command was not found next to the Python interpreter. Reinstall DataLab with its MCP extra."
+msgstr "La commande console datalab-mcp est introuvable à côté de l'interpréteur Python. Réinstallez DataLab avec sa dépendance optionnelle MCP."
+
+msgid "HTTP needs a stable token: set DATALAB_MCP_TOKEN for both DataLab and the assistant, or use the persistent token and set the same value in the assistant's environment."
+msgstr "HTTP nécessite un jeton stable : définissez DATALAB_MCP_TOKEN pour DataLab et pour l'assistant, ou utilisez le jeton persistant et définissez la même valeur dans l'environnement de l'assistant."
+
+#, python-format
+msgid "The server is using port %(actual)s instead of the preferred port %(preferred)s; its URL may change on restart."
+msgstr "Le serveur utilise le port %(actual)s au lieu du port préféré %(preferred)s ; son URL peut changer au redémarrage."
+
+msgid "Start the server to obtain its HTTP configuration."
+msgstr "Démarrez le serveur pour obtenir sa configuration HTTP."
 
 msgid "The connected assistants will be refused until they use the new token. Renew the token?"
 msgstr "Les assistants connectés seront refusés tant qu'ils n'utiliseront pas le nouveau jeton. Renouveler le jeton ?"

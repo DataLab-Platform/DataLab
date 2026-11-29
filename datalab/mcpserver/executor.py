@@ -29,14 +29,12 @@ from datalab.aiassistant.tools.registry import (
 from datalab.aiassistant.widgets.toolconfirmdialog import ToolConfirmDialog
 from datalab.config import Conf
 from datalab.control.proxy import LocalProxy
+from datalab.mcpserver import DEFAULT_CALL_TIMEOUT
 from datalab.webapi.adapter import MainThreadExecutor
 
 if TYPE_CHECKING:
     from datalab.aiassistant.tools.registry import ToolRegistry
     from datalab.gui.main import DLMainWindow
-
-#: Maximum duration of a tool call, including its confirmation (seconds)
-DEFAULT_CALL_TIMEOUT = 300.0
 
 
 def _cancelled_result(message: str) -> ToolResult:

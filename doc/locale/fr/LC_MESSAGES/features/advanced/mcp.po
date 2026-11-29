@@ -11,8 +11,8 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "Connect an external AI assistant (VS Code Copilot, Claude Desktop...) to DataLab, the open-source scientific data analysis and visualization platform, with the Model Context Protocol (MCP)"
-msgstr "Connecter un assistant IA externe (VS Code Copilot, Claude Desktop...) à DataLab, la plateforme open-source d'analyse et de visualisation de données scientifiques, avec le Model Context Protocol (MCP)"
+msgid "Connect an external AI assistant to DataLab, the open-source scientific data analysis and visualization platform, with the Model Context Protocol (MCP)"
+msgstr "Connecter un assistant IA externe à DataLab, la plateforme open-source d'analyse et de visualisation de données scientifiques, avec le Model Context Protocol (MCP)"
 
 msgid "DataLab, MCP, Model Context Protocol, AI, assistant, VS Code, Copilot, agent"
 msgstr "DataLab, MCP, Model Context Protocol, IA, assistant, VS Code, Copilot, agent"
@@ -38,27 +38,59 @@ msgstr "Sélectionnez **Fichier > Connecter un assistant externe (MCP)...**, ou 
 msgid "Click **Start server**. The dialog shows the URL of the server (by default ``http://127.0.0.1:18090/mcp``, or the next free port) and its token."
 msgstr "Cliquez sur **Démarrer le serveur**. La boîte de dialogue affiche l'URL du serveur (par défaut ``http://127.0.0.1:18090/mcp``, ou le port libre suivant) et son jeton."
 
-msgid "Copy the VS Code configuration given by the dialog (see below)."
-msgstr "Copiez la configuration de VS Code donnée par la boîte de dialogue (voir ci-dessous)."
+msgid "Choose a connection method and copy the configuration given by the dialog (see below). The recommended stdio configuration is available even before starting the server."
+msgstr "Choisissez une méthode de connexion et copiez la configuration donnée par la boîte de dialogue (voir ci-dessous). La configuration stdio recommandée est disponible même avant le démarrage du serveur."
 
 msgid "The server stops when you click **Stop server** or when DataLab closes. It listens on this computer only (``127.0.0.1``); the preferred port can be changed in the **General** tab of the settings, and the ``DATALAB_MCP_PORT`` environment variable overrides it."
 msgstr "Le serveur s'arrête lorsque vous cliquez sur **Arrêter le serveur** ou à la fermeture de DataLab. Il n'écoute que sur cet ordinateur (``127.0.0.1``) ; le port préféré peut être modifié dans l'onglet **Général** des préférences, et la variable d'environnement ``DATALAB_MCP_PORT`` le remplace."
 
-msgid "Connecting VS Code"
-msgstr "Connexion de VS Code"
+msgid "To start the server whenever DataLab opens, check **Start the MCP server automatically when DataLab opens** in the dialog or the corresponding option in the **General** settings. Alternatively, start DataLab with ``DATALAB_MCP_ENABLED=1`` in its environment. Automatic start is off by default."
+msgstr "Pour démarrer le serveur à chaque ouverture de DataLab, cochez **Démarrer automatiquement le serveur MCP à l'ouverture de DataLab** dans la boîte de dialogue ou l'option correspondante des préférences **Général**. Vous pouvez aussi démarrer DataLab avec ``DATALAB_MCP_ENABLED=1`` dans son environnement. Le démarrage automatique est désactivé par défaut."
 
-msgid "Save the configuration given by the dialog as ``.vscode/mcp.json`` in your workspace (or add it to your user MCP configuration), for example:"
-msgstr "Enregistrez la configuration donnée par la boîte de dialogue dans le fichier ``.vscode/mcp.json`` de votre espace de travail (ou ajoutez-la à votre configuration MCP utilisateur), par exemple :"
+msgid "Connecting an assistant"
+msgstr "Connexion d'un assistant"
 
-msgid "The token is not written in this file: VS Code asks for it when it starts the server, and stores it securely. Start the ``datalab`` server from the ``mcp.json`` file or from the **MCP: List Servers** command, paste the token copied from DataLab, then ask Copilot in agent mode, for example: *\"List the signals of DataLab, compute the FFT of the first one and give me the frequency of its main peak\"*."
-msgstr "Le jeton n'est pas écrit dans ce fichier : VS Code le demande au démarrage du serveur, et le conserve de manière sécurisée. Démarrez le serveur ``datalab`` depuis le fichier ``mcp.json`` ou avec la commande **MCP: List Servers**, collez le jeton copié depuis DataLab, puis interrogez Copilot en mode agent, par exemple : *« Liste les signaux de DataLab, calcule la FFT du premier et donne-moi la fréquence de son pic principal »*."
+msgid "The assistant must run on the **same computer** as DataLab. A remote agent or container cannot use the local bridge or reach DataLab through its own ``127.0.0.1``."
+msgstr "L'assistant doit s'exécuter sur le **même ordinateur** que DataLab. Un agent distant ou un conteneur ne peut pas utiliser le pont local ni accéder à DataLab par son propre ``127.0.0.1``."
 
-#, python-brace-format
-msgid "VS Code keeps the token entered. When the token changes (new start of the server without the persistent token, or **Renew**), DataLab refuses the former token and VS Code cannot connect anymore: in ``mcp.json``, hover over ``${input:datalab-mcp-token}``, choose **Edit** and paste the new token, then restart the ``datalab`` server."
-msgstr "VS Code conserve le jeton saisi. Lorsque le jeton change (nouveau démarrage du serveur sans jeton persistant, ou **Renouveler**), DataLab refuse l'ancien jeton et VS Code ne peut plus se connecter : dans ``mcp.json``, survolez ``${input:datalab-mcp-token}``, choisissez **Edit** et collez le nouveau jeton, puis redémarrez le serveur ``datalab``."
+msgid "Stdio bridge (recommended)"
+msgstr "Pont stdio (recommandé)"
 
-msgid "Other assistants supporting the *Streamable HTTP* transport of MCP with an ``Authorization`` header can connect the same way."
-msgstr "Les autres assistants prenant en charge le transport *Streamable HTTP* de MCP avec un en-tête ``Authorization`` peuvent se connecter de la même manière."
+msgid "Select **Stdio bridge (recommended)** and copy the configuration. It contains the absolute path of the ``datalab-mcp`` console command (``DataLab-mcp.exe`` in the standalone version), but neither the server URL nor its token:"
+msgstr "Sélectionnez **Pont stdio (recommandé)** et copiez la configuration. Elle contient le chemin absolu de la commande console ``datalab-mcp`` (``DataLab-mcp.exe`` dans la version autonome), mais ni l'URL du serveur ni son jeton :"
+
+msgid "The bridge reads the connection file written by DataLab. The configuration therefore stays the same when the token is renewed, when DataLab restarts, or when the server uses another port. If the server stops, reconnect the assistant after starting it again. When DataLab uses a non-default configuration directory, the dialog includes its connection-file path in ``args``: copy those arguments as well."
+msgstr "Le pont lit le fichier de connexion écrit par DataLab. La configuration reste donc identique lorsque le jeton est renouvelé, lorsque DataLab redémarre ou lorsque le serveur utilise un autre port. Si le serveur s'arrête, reconnectez l'assistant après l'avoir redémarré. Lorsque DataLab utilise un répertoire de configuration non standard, la boîte de dialogue indique le chemin du fichier de connexion dans ``args`` : copiez aussi ces arguments."
+
+msgid "To diagnose the connection, run ``datalab-mcp --check`` in a terminal (or ``DataLab-mcp.exe --check`` in the standalone installation directory). If the configuration includes ``--connection-file``, pass the same argument to ``--check``. The bridge also accepts ``--wait SECONDS`` to wait for DataLab to start; by default it reports a missing server immediately."
+msgstr "Pour diagnostiquer la connexion, exécutez ``datalab-mcp --check`` dans un terminal (ou ``DataLab-mcp.exe --check`` dans le répertoire d'installation de la version autonome). Si la configuration contient ``--connection-file``, transmettez le même argument à ``--check``. Le pont accepte également ``--wait SECONDS`` pour attendre le démarrage de DataLab ; par défaut, il signale immédiatement l'absence du serveur."
+
+msgid "HTTP with an environment token"
+msgstr "HTTP avec un jeton d'environnement"
+
+msgid "Select **HTTP with environment token** while the server is running. This method requires a token that does not change:"
+msgstr "Sélectionnez **HTTP avec un jeton d'environnement** lorsque le serveur est démarré. Cette méthode nécessite un jeton qui ne change pas :"
+
+msgid "Set ``DATALAB_MCP_TOKEN`` to the same value in the environments of DataLab and the assistant **before starting them**. It must contain at least 32 printable ASCII characters without whitespace. When this variable is set, **Renew** is disabled."
+msgstr "Définissez ``DATALAB_MCP_TOKEN`` avec la même valeur dans les environnements de DataLab et de l'assistant **avant de les démarrer**. Le jeton doit contenir au moins 32 caractères ASCII imprimables sans espace. Lorsque cette variable est définie, **Renouveler** est désactivé."
+
+msgid "Alternatively, enable **Persistent MCP token** in the settings and set ``DATALAB_MCP_TOKEN`` in the assistant's environment to the token displayed by DataLab. If you renew that token, update the assistant's environment too."
+msgstr "Vous pouvez aussi activer **Jeton MCP persistant** dans les préférences et définir ``DATALAB_MCP_TOKEN`` dans l'environnement de l'assistant avec le jeton affiché par DataLab. Si vous renouvelez ce jeton, mettez aussi à jour l'environnement de l'assistant."
+
+msgid "The configuration contains a reference to the environment variable, not its value:"
+msgstr "La configuration contient une référence à la variable d'environnement, et non sa valeur :"
+
+msgid "The dialog warns if the server is using a port other than the preferred one: its URL may change on the next start. Update the assistant's configuration if that happens. Never put the token itself in a shared configuration file."
+msgstr "La boîte de dialogue vous avertit si le serveur utilise un port différent du port préféré : son URL peut changer au prochain démarrage. Mettez alors à jour la configuration de l'assistant. Ne placez jamais le jeton lui-même dans un fichier de configuration partagé."
+
+msgid "VS Code Copilot"
+msgstr ""
+
+msgid "For a Copilot session in VS Code, save the configuration as ``.mcp.json`` at the workspace root, or use **MCP: Add Server > Copilot Global** for your user configuration. Start the ``datalab`` server from **MCP: List Servers**, then ask Copilot, for example: *\"List the signals of DataLab, compute the FFT of the first one and give me the frequency of its main peak\"*."
+msgstr "Pour une session Copilot dans VS Code, enregistrez la configuration dans ``.mcp.json`` à la racine de l'espace de travail, ou utilisez **MCP: Add Server > Copilot Global** pour votre configuration utilisateur. Démarrez le serveur ``datalab`` avec **MCP: List Servers**, puis interrogez Copilot, par exemple : *« Liste les signaux de DataLab, calcule la FFT du premier et donne-moi la fréquence de son pic principal »*."
+
+msgid "The former editor-managed ``.vscode/mcp.json`` format with a prompted token is not the portable format used by Copilot sessions. See the `VS Code MCP configuration reference <https://code.visualstudio.com/docs/agents/reference/mcp-configuration>`_ for the supported locations and fields. Other assistants may use different configuration locations or fields; follow their documentation."
+msgstr "L'ancien format ``.vscode/mcp.json`` géré par l'éditeur et demandant le jeton n'est pas le format portable utilisé par les sessions Copilot. Consultez la `référence de configuration MCP de VS Code <https://code.visualstudio.com/docs/agents/reference/mcp-configuration>`_ pour connaître les emplacements et champs pris en charge. D'autres assistants peuvent utiliser des emplacements ou des champs différents ; suivez leur documentation."
 
 msgid "Available tools"
 msgstr "Outils disponibles"
@@ -84,8 +116,11 @@ msgstr "Sécurité"
 msgid "**Local only**: the server listens on ``127.0.0.1`` and refuses requests addressed to another host or coming from a web page of another origin."
 msgstr "**Local uniquement** : le serveur écoute sur ``127.0.0.1`` et refuse les requêtes adressées à un autre hôte ou provenant d'une page web d'une autre origine."
 
-msgid "**Token**: every request needs the token. By default, a new token is created at each start of the server; with the **Persistent MCP token** option of the settings, the token is kept between sessions, in a file of the DataLab configuration directory readable by you only. **Renew** replaces the token: the assistants using the former one are refused."
-msgstr "**Jeton** : chaque requête nécessite le jeton. Par défaut, un nouveau jeton est créé à chaque démarrage du serveur ; avec l'option **Jeton MCP persistant** des préférences, le jeton est conservé d'une session à l'autre, dans un fichier du répertoire de configuration de DataLab lisible par vous seul. **Renouveler** remplace le jeton : les assistants utilisant l'ancien sont refusés."
+msgid "**Token**: every request needs the token. By default, a new token is created at each start of the server; with the **Persistent MCP token** option of the settings, the token is kept between sessions, in a file of the DataLab configuration directory readable by you only. **Renew** replaces the token: the assistants using the former one are refused. ``DATALAB_MCP_TOKEN``, if set, takes precedence over these options."
+msgstr "**Jeton** : chaque requête nécessite le jeton. Par défaut, un nouveau jeton est créé à chaque démarrage du serveur ; avec l'option **Jeton MCP persistant** des préférences, le jeton est conservé d'une session à l'autre, dans un fichier du répertoire de configuration de DataLab lisible par vous seul. **Renouveler** remplace le jeton : les assistants utilisant l'ancien sont refusés. Si elle est définie, la variable ``DATALAB_MCP_TOKEN`` est prioritaire sur ces options."
+
+msgid "**Connection file**: while the server runs, its URL and token are also stored in a connection file for the bridge. It is created with user-only permissions on POSIX; on Windows it inherits the permissions of your user profile. Keep the configuration directory private, especially if you use a custom directory. Other processes running as the same operating-system user can read the token: the user account is the security boundary."
+msgstr "**Fichier de connexion** : tant que le serveur fonctionne, son URL et son jeton sont aussi enregistrés dans un fichier de connexion pour le pont. Sous POSIX, il est créé avec des permissions réservées à l'utilisateur ; sous Windows, il hérite des permissions de votre profil utilisateur. Gardez le répertoire de configuration privé, en particulier si vous utilisez un répertoire personnalisé. Les autres processus exécutés par le même utilisateur du système peuvent lire le jeton : le compte utilisateur constitue la frontière de sécurité."
 
 msgid "**Confirmation**: every action modifying the workspace shows a confirmation dialog naming the external assistant, as in the AI Assistant panel. The read-only tools do not need confirmation. To let the external assistant work without confirmation, check **Approve the calls automatically** in the MCP dialog (or the **Approve external assistant calls automatically** option of the settings): the actions modifying the workspace then run directly, and remain visible in DataLab."
 msgstr "**Confirmation** : chaque action modifiant l'espace de travail affiche une boîte de confirmation nommant l'assistant externe, comme dans le panneau Assistant IA. Les outils en lecture seule ne nécessitent pas de confirmation. Pour laisser l'assistant externe travailler sans confirmation, cochez **Approuver automatiquement les appels** dans la boîte de dialogue MCP (ou l'option **Approuver automatiquement les appels des assistants externes** des préférences) : les actions modifiant l'espace de travail s'exécutent alors directement, et restent visibles dans DataLab."

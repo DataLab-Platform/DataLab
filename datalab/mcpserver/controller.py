@@ -6,16 +6,19 @@ Lifecycle of the MCP server: start, stop and token management.
 
 from __future__ import annotations
 
+import logging
 import os
 import socket
 import threading
 import time
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from qtpy.QtCore import QObject, Signal
 
-from datalab.config import Conf
-from datalab.mcpserver import MCP_AVAILABLE, auth, mcp_unavailable_message
+from datalab import __version__
+from datalab.config import Conf, get_config_path
+from datalab.mcpserver import MCP_AVAILABLE, auth, connection, mcp_unavailable_message
 
 if TYPE_CHECKING:
     from datalab.gui.main import DLMainWindow
@@ -25,6 +28,26 @@ HOST = "127.0.0.1"
 DEFAULT_MCP_PORT = 18090
 #: Maximum duration of the server start (seconds)
 START_TIMEOUT = 10.0
+
+
+def get_connection_file_path() -> Path:
+    """Return the connection file in DataLab's actual configuration directory."""
+    return Path(get_config_path(connection.CONNECTION_FILE_NAME))
+
+
+def _environment_token() -> str | None:
+    token = os.environ.get("DATALAB_MCP_TOKEN")
+    if token is not None and (
+        len(token) < 32
+        or not token.isascii()
+        or not token.isprintable()
+        or any(char.isspace() for char in token)
+    ):
+        raise ValueError(
+            "DATALAB_MCP_TOKEN must contain at least 32 printable ASCII "
+            "characters without whitespace."
+        )
+    return token
 
 
 def find_available_port(start_port: int, max_attempts: int = 100) -> int:
@@ -64,6 +87,9 @@ class McpServerController(QObject):
         self._executor: McpToolExecutor | None = None
         self._url: str | None = None
         self._token: str | None = None
+        self._token_lock = threading.Lock()
+        self._connection_file: Path | None = None
+        self._token_from_environment = False
         self._stopping = False
 
     @property
@@ -81,9 +107,22 @@ class McpServerController(QObject):
         """Token of the server, or None if the server is not running."""
         return self._token
 
+    @property
+    def connection_file(self) -> Path:
+        """Path used by the running server, or the path of its next start."""
+        return self._connection_file or get_connection_file_path()
+
+    @property
+    def token_from_environment(self) -> bool:
+        """Whether the token is controlled by ``DATALAB_MCP_TOKEN``."""
+        if self.is_running:
+            return self._token_from_environment
+        return "DATALAB_MCP_TOKEN" in os.environ
+
     def _get_token(self) -> str:
         # Called by the server thread: a stopped server accepts no token
-        return self._token or secrets_placeholder()
+        with self._token_lock:
+            return self._token or secrets_placeholder()
 
     def start(self, port: int | None = None) -> str:
         """Start the server and return the URL of its MCP endpoint.
@@ -101,6 +140,7 @@ class McpServerController(QObject):
             raise RuntimeError("The MCP server is already running.")
         if not MCP_AVAILABLE:
             raise RuntimeError(mcp_unavailable_message())
+        connection_file = get_connection_file_path()
         # pylint: disable=import-outside-toplevel
         import uvicorn
 
@@ -114,7 +154,12 @@ class McpServerController(QObject):
                 port = int(env_port)
             else:
                 port = find_available_port(Conf.mcp_port.get(DEFAULT_MCP_PORT))
-        token = auth.get_token(Conf.mcp_persistent_token.get(False))
+        env_token = _environment_token()
+        token = (
+            env_token
+            if env_token is not None
+            else auth.get_token(Conf.mcp_persistent_token.get(False))
+        )
         executor = McpToolExecutor(self._mainwindow, build_mcp_registry())
         config = uvicorn.Config(
             build_app(executor, port, self._get_token),
@@ -151,8 +196,26 @@ class McpServerController(QObject):
         self._thread = thread
         self._executor = executor
         self._url = f"http://{HOST}:{port}{MCP_PATH}"
+        self._connection_file = connection_file
+        self._token_from_environment = env_token is not None
+        try:
+            self._write_connection(token)
+        except (OSError, connection.ConnectionFileError) as exc:
+            self.stop()
+            raise RuntimeError(
+                f"Could not write the MCP connection file: {exc}"
+            ) from exc
         self.server_started.emit(self._url)
         return self._url
+
+    def _write_connection(self, token: str) -> None:
+        assert self._url is not None
+        connection.write_connection(
+            self.connection_file,
+            connection.ConnectionInfo(
+                url=self._url, token=token, pid=os.getpid(), version=__version__
+            ),
+        )
 
     @staticmethod
     def _run_server(server, errors: list[str]) -> None:
@@ -167,6 +230,8 @@ class McpServerController(QObject):
         """Stop the server, cancelling the calls that have not started yet."""
         if not self.is_running or self._stopping:
             return
+        url = self._url
+        assert url is not None
         self._stopping = True
         try:
             if self._executor is not None:
@@ -176,11 +241,19 @@ class McpServerController(QObject):
             if self._thread is not None:
                 self._thread.join(timeout=5.0)
         finally:
+            try:
+                connection.remove_connection(self.connection_file, os.getpid(), url)
+            except (OSError, connection.ConnectionFileError) as exc:
+                logging.getLogger(__name__).warning(
+                    "Could not remove the MCP connection file: %s", exc
+                )
             self._thread = None
             self._uvicorn_server = None
             self._executor = None
             self._url = None
             self._token = None
+            self._connection_file = None
+            self._token_from_environment = False
             self._stopping = False
         self.server_stopped.emit()
 
@@ -190,9 +263,21 @@ class McpServerController(QObject):
         Returns:
             The new token.
         """
-        token = auth.renew_token(Conf.mcp_persistent_token.get(False))
+        if self.token_from_environment:
+            raise RuntimeError("The MCP token is set by DATALAB_MCP_TOKEN.")
+        persistent = Conf.mcp_persistent_token.get(False)
+        token = auth.renew_token(persistent)
         if self.is_running:
-            self._token = token
+            with self._token_lock:
+                # Requests must not observe the new file with the old token.
+                try:
+                    self._write_connection(token)
+                except OSError:
+                    if persistent:
+                        assert self._token is not None
+                        auth._write_token_file(self._token)  # pylint: disable=protected-access
+                    raise
+                self._token = token
         return token
 
 

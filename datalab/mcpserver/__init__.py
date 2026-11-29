@@ -22,6 +22,9 @@ from collections.abc import Callable
 #: True if the MCP SDK is installed
 MCP_AVAILABLE = importlib.util.find_spec("mcp") is not None
 
+#: Maximum duration of a tool call, including its confirmation (seconds)
+DEFAULT_CALL_TIMEOUT = 300.0
+
 
 def mcp_unavailable_message(_: Callable[[str], str] = str) -> str:
     """Return the message explaining how to enable the MCP server.

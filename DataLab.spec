@@ -71,10 +71,40 @@ exe = EXE(
     entitlements_file=None,
     icon=['resources\\DataLab.ico'],
 )
+
+bridge = Analysis(
+    ['datalab\\mcpserver\\__main__.py'],
+    pathex=[],
+    binaries=[],
+    datas=[],
+    hiddenimports=[],
+    hookspath=[],
+    hooksconfig={},
+    runtime_hooks=[],
+    excludes=[],
+    noarchive=False,
+)
+bridge_pyz = PYZ(bridge.pure)
+bridge_exe = EXE(
+    bridge_pyz,
+    bridge.scripts,
+    [],
+    exclude_binaries=True,
+    name='DataLab-mcp',
+    debug=False,
+    bootloader_ignore_signals=False,
+    strip=False,
+    upx=True,
+    console=True,
+    icon=['resources\\DataLab.ico'],
+)
 coll = COLLECT(
     exe,
+    bridge_exe,
     a.binaries,
     a.datas,
+    bridge.binaries,
+    bridge.datas,
     strip=False,
     upx=True,
     upx_exclude=[],

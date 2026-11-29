@@ -431,6 +431,34 @@ jobs:
           # CPython 3.11 needs this Wine-built DLL to run on Windows 7.
           Copy-Item resources/api-ms-win-core-path-l1-1-0.dll dist/DataLab/_internal/ -Force
 
+      - name: Check the MCP console bridge
+        shell: pwsh
+        run: |
+          $env:USERPROFILE = Join-Path $env:RUNNER_TEMP "datalab-mcp-profile"
+          New-Item -ItemType Directory -Force $env:USERPROFILE | Out-Null
+          $bridge = (Resolve-Path dist\DataLab\DataLab-mcp.exe).Path
+          $stdout = Join-Path $env:RUNNER_TEMP "mcp-stdout.txt"
+          $stderr = Join-Path $env:RUNNER_TEMP "mcp-stderr.txt"
+          $check = Start-Process $bridge -ArgumentList "--check" -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru -Wait -NoNewWindow
+          if ($check.ExitCode -eq 0 -or (Get-Content $stderr -Raw) -notmatch "Connect an external assistant" -or (Get-Item $stdout).Length -ne 0) {
+            Get-Content $stderr
+            throw "MCP bridge did not report the missing server correctly"
+          }
+          $env:DATALAB_MCP_ENABLED = "1"
+          $app = Start-Process dist\DataLab\DataLab.exe -ArgumentList "--unattended", "--delay", "15000" -PassThru
+          try {
+            $check = Start-Process $bridge -ArgumentList "--check", "--wait", "60" -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru -Wait -NoNewWindow
+            if ($check.ExitCode -ne 0 -or (Get-Content $stderr -Raw) -notmatch "token accepted" -or (Get-Item $stdout).Length -ne 0) {
+              Get-Content $stderr
+              throw "MCP bridge could not connect to the frozen DataLab server"
+            }
+            if (-not $app.WaitForExit(60000)) { throw "DataLab did not quit" }
+            if ($app.ExitCode -ne 0) { throw "DataLab exited with code $($app.ExitCode)" }
+          } finally {
+            if (-not $app.HasExited) { Stop-Process -Id $app.Id }
+            Remove-Item Env:DATALAB_MCP_ENABLED
+          }
+
       - name: Check that the executable loads a plugin installed from a file
         shell: pwsh
         run: |

@@ -7,48 +7,73 @@ GUI of the MCP server: menu action and connection dialog.
 from __future__ import annotations
 
 import json
+import os
+import sys
+from pathlib import Path
 from typing import TYPE_CHECKING
+from urllib.parse import urlsplit
 
 from guidata.configtools import get_icon
 from guidata.qthelpers import create_action
 from qtpy import QtCore as QC
 from qtpy import QtWidgets as QW
 
-from datalab.config import APP_NAME, Conf, _
-from datalab.mcpserver import MCP_AVAILABLE, mcp_unavailable_message
-from datalab.mcpserver.controller import McpServerController
+from datalab.config import APP_NAME, IS_FROZEN, Conf, _
+from datalab.mcpserver import MCP_AVAILABLE, connection, mcp_unavailable_message
+from datalab.mcpserver.controller import DEFAULT_MCP_PORT, McpServerController
 
 if TYPE_CHECKING:
     from datalab.gui.main import DLMainWindow
 
-#: Identifier of the input prompting for the token in the VS Code configuration
-VSCODE_TOKEN_INPUT = "datalab-mcp-token"
+
+def bridge_command() -> Path | None:
+    """Return the installed console bridge next to the current executable."""
+    name = "DataLab-mcp" if IS_FROZEN else "datalab-mcp"
+    if os.name == "nt":
+        name += ".exe"
+    command = Path(sys.executable).absolute().parent / name
+    if command.is_file() and os.access(command, os.X_OK):
+        return command
+    return None
 
 
-def vscode_configuration(url: str) -> str:
-    """Return the VS Code ``mcp.json`` configuration connecting to ``url``.
-
-    The token is not written in the configuration: VS Code prompts for it once
-    and stores it securely.
-    """
-    config = {
-        "servers": {
-            "datalab": {
-                "type": "http",
-                "url": url,
-                "headers": {"Authorization": f"Bearer ${{input:{VSCODE_TOKEN_INPUT}}}"},
+def stdio_configuration(command: Path, connection_file: Path) -> str:
+    """Return a portable stdio configuration, without a URL or token."""
+    args = []
+    if os.path.normcase(str(connection_file.absolute())) != os.path.normcase(
+        str(connection.default_connection_file().absolute())
+    ):
+        args = ["--connection-file", str(connection_file.absolute())]
+    return json.dumps(
+        {
+            "mcpServers": {
+                "datalab": {
+                    "type": "stdio",
+                    "command": str(command),
+                    "args": args,
+                    "tools": ["*"],
+                }
             }
         },
-        "inputs": [
-            {
-                "type": "promptString",
-                "id": VSCODE_TOKEN_INPUT,
-                "description": "DataLab MCP token",
-                "password": True,
+        indent=2,
+    )
+
+
+def http_configuration(url: str) -> str:
+    """Return a portable HTTP configuration using an environment token."""
+    return json.dumps(
+        {
+            "mcpServers": {
+                "datalab": {
+                    "type": "http",
+                    "url": url,
+                    "headers": {"Authorization": "Bearer ${DATALAB_MCP_TOKEN}"},
+                    "tools": ["*"],
+                }
             }
-        ],
-    }
-    return json.dumps(config, indent=2)
+        },
+        indent=2,
+    )
 
 
 class McpConnectionDialog(QW.QDialog):
@@ -107,12 +132,14 @@ class McpConnectionDialog(QW.QDialog):
         form.addRow("", self._show_token_box)
         layout.addLayout(form)
 
-        layout.addWidget(
-            QW.QLabel(
-                _("VS Code configuration (.vscode/mcp.json), prompting for the token:"),
-                self,
-            )
-        )
+        method_layout = QW.QHBoxLayout()
+        method_layout.addWidget(QW.QLabel(_("Connection method:"), self))
+        self._method_box = QW.QComboBox(self)
+        self._method_box.addItem(_("Stdio bridge (recommended)"), "stdio")
+        self._method_box.addItem(_("HTTP with environment token"), "http")
+        self._method_box.currentIndexChanged.connect(self.update_state)
+        method_layout.addWidget(self._method_box, 1)
+        layout.addLayout(method_layout)
         self._config_edit = QW.QPlainTextEdit(self)
         self._config_edit.setReadOnly(True)
         self._config_edit.setMinimumHeight(220)
@@ -121,6 +148,22 @@ class McpConnectionDialog(QW.QDialog):
         self._token_hint = QW.QLabel(self)
         self._token_hint.setWordWrap(True)
         layout.addWidget(self._token_hint)
+
+        destination = QW.QLabel(
+            _(
+                "VS Code: save this in .mcp.json at the workspace root, or use "
+                "MCP: Add Server > Copilot Global for your user configuration."
+            ),
+            self,
+        )
+        destination.setWordWrap(True)
+        layout.addWidget(destination)
+
+        self._autostart_box = QW.QCheckBox(
+            _("Start the MCP server automatically when DataLab opens"), self
+        )
+        self._autostart_box.toggled.connect(Conf.mcp_autostart.set)
+        layout.addWidget(self._autostart_box)
 
         self._auto_approve_box = QW.QCheckBox(
             _("Approve the calls automatically (no confirmation)"), self
@@ -171,25 +214,62 @@ class McpConnectionDialog(QW.QDialog):
             self._start_stop_button.setText(_("Start server"))
         self._url_edit.setText(self._controller.url or "")
         self._token_edit.setText(self._controller.token or "")
-        for widget in (self._url_edit, self._token_edit, self._renew_button):
+        for widget in (self._url_edit, self._token_edit):
             widget.setEnabled(running)
-        self._copy_config_button.setEnabled(running)
-        self._config_edit.setPlainText(
-            vscode_configuration(self._controller.url) if running else ""
+        from_environment = self._controller.token_from_environment
+        self._renew_button.setEnabled(running and not from_environment)
+        self._renew_button.setToolTip(
+            _("The token is set by DATALAB_MCP_TOKEN and cannot be renewed here.")
+            if from_environment
+            else _(
+                "Replace the token: the assistants using the former token are refused"
+            )
         )
-        if Conf.mcp_persistent_token.get(False):
-            hint = _(
-                "The token is persistent: it stays the same when DataLab restarts "
-                "(see the settings)."
+        if self._method_box.currentData() == "stdio":
+            command = bridge_command()
+            config = (
+                stdio_configuration(command, self._controller.connection_file)
+                if command is not None
+                else ""
+            )
+            hint = (
+                _(
+                    "The bridge reads the connection file and follows token and port "
+                    "changes. Start DataLab on the same computer as the assistant."
+                )
+                if command is not None
+                else _(
+                    "The datalab-mcp console command was not found next to the Python "
+                    "interpreter. Reinstall DataLab with its MCP extra."
+                )
             )
         else:
             hint = _(
-                "The token changes at each start of the server (see the settings "
-                "to keep it). VS Code keeps the token entered: to enter the new "
-                "one, hover over the token input in mcp.json and choose Edit."
+                "HTTP needs a stable token: set DATALAB_MCP_TOKEN for both DataLab "
+                "and the assistant, or use the persistent token and set the same "
+                "value in the assistant's environment."
             )
+            url = self._controller.url
+            config = http_configuration(url) if url else ""
+            if url:
+                preferred = int(
+                    os.environ.get("DATALAB_MCP_PORT")
+                    or Conf.mcp_port.get(DEFAULT_MCP_PORT)
+                )
+                actual = urlsplit(url).port
+                if actual != preferred:
+                    hint += " " + _(
+                        "The server is using port %(actual)s instead of the preferred "
+                        "port %(preferred)s; its URL may change on restart."
+                    ) % {"actual": actual, "preferred": preferred}
+            else:
+                hint += " " + _("Start the server to obtain its HTTP configuration.")
+        self._config_edit.setPlainText(config)
+        self._copy_config_button.setEnabled(bool(config))
         self._token_hint.setText(hint)
         # The option may have been changed in the settings meanwhile
+        with QC.QSignalBlocker(self._autostart_box):
+            self._autostart_box.setChecked(bool(Conf.mcp_autostart.get(False)))
         with QC.QSignalBlocker(self._auto_approve_box):
             self._auto_approve_box.setChecked(bool(Conf.mcp_auto_approve.get(False)))
 
@@ -223,8 +303,12 @@ class McpConnectionDialog(QW.QDialog):
             ),
         )
         if answer == QW.QMessageBox.Yes:
-            self._controller.renew_token()
-            self.update_state()
+            try:
+                self._controller.renew_token()
+            except (OSError, RuntimeError) as exc:
+                QW.QMessageBox.critical(self, APP_NAME, str(exc))
+            else:
+                self.update_state()
 
 
 class McpActions:

@@ -141,9 +141,9 @@ required only by the OpenCV blob detection feature. To install it along with Qt:
 
     $ pip install datalab-platform[qt,opencv]
 
-The optional ``mcp`` extra installs the `MCP SDK <https://pypi.org/project/mcp/>`_,
-which is required only by the server letting external assistants (e.g. VS Code
-Copilot) work on DataLab (see :ref:`mcp_server`):
+The optional ``mcp`` extra installs the `MCP SDK <https://pypi.org/project/mcp/>`_
+(version 1.24 or newer, below 2), which is required only by the server letting
+external assistants (e.g. VS Code Copilot) work on DataLab (see :ref:`mcp_server`):
 
 .. code-block:: console
 
