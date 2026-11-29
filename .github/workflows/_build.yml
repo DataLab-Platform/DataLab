@@ -495,8 +495,8 @@ jobs:
         shell: pwsh
         run: wix build "wix/DataLab-$env:VERSION.wxs" -ext WixToolset.UI.wixext
 
-      # Release gate: install the MSI in a disposable folder, start the
-      # installed application, run `DataLab.exe --smoke-test` and uninstall.
+      # Release gate: install the MSI in a disposable folder, test the
+      # application and its MCP bridge, then uninstall.
       - name: Smoke-test the installed MSI
         shell: pwsh
         run: |
@@ -504,7 +504,8 @@ jobs:
             --msi "wix/DataLab-$env:VERSION.msi" `
             --dist dist/DataLab `
             --artifact "dist/DataLab-v$($env:VERSION)_exe.zip" `
-            --workdir (Join-Path $env:RUNNER_TEMP "msi-smoke-test")
+            --workdir (Join-Path $env:RUNNER_TEMP "msi-smoke-test") `
+            --check-mcp
           if ($LASTEXITCODE -ne 0) { throw "MSI smoke test failed" }
 
       - name: Upload MSI smoke-test evidence

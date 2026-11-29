@@ -4,7 +4,7 @@
 Smoke-test the DataLab Windows installer and its standalone executable
 
 Installs the MSI installer in a disposable folder, starts the installed application,
-checks the installation and uninstalls it (Windows only, standard library only)::
+checks the installation and uninstalls it (Windows only)::
 
     python scripts/frozen_smoke_test.py all --msi wix/DataLab-1.4.0.msi
         --dist dist/DataLab --workdir build/msi-smoke-test
@@ -22,8 +22,10 @@ Steps of the ``all`` command:
    traceback/faulthandler log, after taking at least one screenshot;
 6. run ``DataLab.exe --smoke-test`` (see ``datalab/utils/smoketest.py``): every check
    must pass;
-7. uninstall the MSI and check that the installed files were removed;
-8. check that the hashed files were not modified.
+7. with ``--check-mcp``, start the installed MCP bridge, initialize a session and
+   call a tool using the MCP SDK (the only non-standard-library dependency);
+8. uninstall the MSI and check that the installed files were removed;
+9. check that the hashed files were not modified.
 
 The ``gui`` and ``probe`` commands run steps 5 and 6 on an executable, e.g.
 ``dist/DataLab/DataLab.exe``. Each run of the executable uses its own user profile
@@ -34,6 +36,7 @@ in ``WORKDIR/evidence``. The exit code is 0 if every step passed, 1 otherwise.
 from __future__ import annotations
 
 import argparse
+import asyncio
 import ctypes
 import hashlib
 import importlib.util
@@ -271,8 +274,7 @@ class ExecutableRun:
         Problems: timeout, non-zero exit code, ``datalab_error.log`` written in the
         working directory, non-empty traceback or faulthandler log in the profile.
         """
-        env = {k: v for k, v in os.environ.items() if k not in UNSET_VARIABLES}
-        env.update(dict.fromkeys(PROFILE_VARIABLES, self.profile))
+        env = self.environment()
         command = [self.exe, *arguments]
         log(subprocess.list2cmdline(command))
         start = time.monotonic()
@@ -291,6 +293,12 @@ class ExecutableRun:
                     problems.append(f"exit code {code}")
         problems += self.collect_logs()
         return problems
+
+    def environment(self) -> dict[str, str]:
+        """Return the isolated environment for the executable."""
+        env = {k: v for k, v in os.environ.items() if k not in UNSET_VARIABLES}
+        env.update(dict.fromkeys(PROFILE_VARIABLES, self.profile))
+        return env
 
     def collect_logs(self) -> list[str]:
         """Copy error logs written by DataLab to the evidence folder."""
@@ -360,6 +368,104 @@ def check_installation(
     return step
 
 
+def check_mcp_bridge(
+    exe: str, workdir: str, evidence: str, timeout: float
+) -> Callable[[], str]:
+    """Return a step exercising the installed MCP bridge against DataLab."""
+
+    def step() -> str:
+        from mcp import ClientSession  # pylint: disable=import-outside-toplevel
+        from mcp.client.stdio import (  # pylint: disable=import-outside-toplevel
+            StdioServerParameters,
+            stdio_client,
+        )
+
+        run = ExecutableRun(exe, workdir, evidence, "mcp")
+        bridge = osp.join(osp.dirname(exe), "DataLab-mcp.exe")
+        env = run.environment()
+        env.pop("DATALAB_MCP_TOKEN", None)
+        env.pop("DATALAB_MCP_PORT", None)
+        env.pop("DATALAB_MCP_ENABLED", None)
+        check_timeout = min(timeout, 70.0)
+
+        def check_bridge(*arguments: str) -> subprocess.CompletedProcess[str]:
+            return subprocess.run(
+                [bridge, "--check", *arguments],
+                cwd=run.cwd,
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=check_timeout,
+            )
+
+        missing = check_bridge()
+        if (
+            missing.returncode == 0
+            or missing.stdout
+            or "Connect an external assistant" not in missing.stderr
+        ):
+            raise SmokeTestError(
+                "installed MCP bridge did not report a missing server: "
+                f"exit code {missing.returncode}, stderr: {missing.stderr.strip()}"
+            )
+
+        env["DATALAB_MCP_ENABLED"] = "1"
+        process = subprocess.Popen(
+            [exe, "--unattended", "--delay", "30000"], cwd=run.cwd, env=env
+        )
+        try:
+            connected = check_bridge("--wait", str(min(60.0, timeout)))
+            if (
+                connected.returncode != 0
+                or connected.stdout
+                or "token accepted" not in connected.stderr
+            ):
+                raise SmokeTestError(
+                    "installed MCP bridge could not connect: "
+                    f"{connected.stderr.strip()}"
+                )
+
+            async def exercise() -> int:
+                params = StdioServerParameters(
+                    command=bridge, env={key: env[key] for key in PROFILE_VARIABLES}
+                )
+                stderr_path = osp.join(evidence, "mcp-bridge-stderr.txt")
+                with open(stderr_path, "w", encoding="utf-8") as stderr:
+                    async with stdio_client(params, errlog=stderr) as streams:
+                        async with ClientSession(streams[0], streams[1]) as session:
+                            await session.initialize()
+                            tools = (await session.list_tools()).tools
+                            if "list_objects" not in {tool.name for tool in tools}:
+                                raise SmokeTestError(
+                                    "installed MCP tool list is missing"
+                                )
+                            result = await session.call_tool("list_objects", {})
+                            if result.isError:
+                                raise SmokeTestError("installed MCP tool call failed")
+                            if result.structuredContent is None or not isinstance(
+                                result.structuredContent.get("objects"), list
+                            ):
+                                raise SmokeTestError(
+                                    "installed MCP tool returned invalid object data"
+                                )
+                            return len(tools)
+
+            count = asyncio.run(asyncio.wait_for(exercise(), timeout=check_timeout))
+            code = process.wait(timeout=timeout)
+            if code != 0:
+                raise SmokeTestError(f"installed DataLab exited with code {code}")
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                process.wait(timeout=10)
+            problems = run.collect_logs()
+        if problems:
+            raise SmokeTestError("; ".join(problems))
+        return f"installed bridge initialized, listed {count} tools and made a call"
+
+    return step
+
+
 class MsiSmokeTest:
     """Install, check and uninstall the MSI (``all`` command)."""
 
@@ -370,6 +476,7 @@ class MsiSmokeTest:
         self.workdir = osp.abspath(args.workdir)
         self.installdir = osp.join(self.workdir, "install")
         self.per_machine = args.per_machine
+        self.check_mcp = args.check_mcp
         self.delay = args.delay
         self.timeout = args.timeout
         version = args.version
@@ -498,6 +605,11 @@ class MsiSmokeTest:
                 "Check the installation (--smoke-test)",
                 check_installation(exe, self.workdir, evidence, self.timeout),
             )
+            if self.check_mcp:
+                steps.run(
+                    "Check the installed MCP bridge",
+                    check_mcp_bridge(exe, self.workdir, evidence, self.timeout),
+                )
         except SmokeTestError:
             pass
         finally:
@@ -580,6 +692,11 @@ def main(argv: list[str] | None = None) -> int:
                 "--per-machine",
                 action="store_true",
                 help="install for all users (requires elevation)",
+            )
+            sub.add_argument(
+                "--check-mcp",
+                action="store_true",
+                help="connect to the installed MCP bridge (requires the MCP SDK)",
             )
         else:
             sub.add_argument("--exe", required=True, help="DataLab executable")
