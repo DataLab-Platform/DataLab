@@ -17,7 +17,7 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -158,6 +158,34 @@ def add_signal(win, title: str, x: np.ndarray, y: np.ndarray, xunit: str = "") -
     return get_uuid(win.signalpanel.objview.get_current_object())
 
 
+async def initialize_http_session(
+    client: httpx.AsyncClient, url: str
+) -> dict[str, str]:
+    """Initialize an MCP session and return its session header."""
+    response = await client.post(
+        url,
+        json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": {"name": "HTTP test", "version": "1"},
+            },
+        },
+    )
+    assert response.status_code == 200
+    session = {"mcp-session-id": response.headers["mcp-session-id"]}
+    response = await client.post(
+        url,
+        headers=session,
+        json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+    )
+    assert response.status_code == 202
+    return session
+
+
 def test_published_tools_and_list_objects(confirmations: Confirmations) -> None:
     """The client discovers the published tools and tells apart homonyms."""
     with datalab_test_app_context(console=False) as win:
@@ -180,6 +208,250 @@ def test_published_tools_and_list_objects(confirmations: Confirmations) -> None:
         objects = listing.structuredContent["objects"]
         assert [obj["uuid"] for obj in objects] == [uuid1, uuid2]
         assert confirmations.calls == []  # Read-only tools are approved
+
+
+@pytest.mark.parametrize("body_kind", ["empty", "content", "chunked"])
+def test_http_session_termination_closes_sse(caplog, body_kind: str) -> None:
+    """A valid DELETE closes the open SSE stream; refused requests leave it open."""
+    with datalab_test_app_context(console=False) as win:
+        with running_server(win) as controller:
+            url = controller.url
+            assert url is not None
+
+            async def run() -> None:
+                headers = {
+                    "Authorization": f"Bearer {controller.token}",
+                    "Accept": "application/json, text/event-stream",
+                }
+                async with httpx.AsyncClient(headers=headers, timeout=10.0) as client:
+
+                    async def terminate(session: dict[str, str]) -> httpx.Response:
+                        async def chunks() -> AsyncIterator[bytes]:
+                            yield b"first "
+                            yield b"second"
+
+                        content: bytes | AsyncIterator[bytes] | None = None
+                        if body_kind == "content":
+                            content = b"first second"
+                        elif body_kind == "chunked":
+                            content = chunks()
+                        response = await client.request(
+                            "DELETE", url, headers=session, content=content
+                        )
+                        if body_kind == "chunked":
+                            assert response.request.headers["transfer-encoding"] == (
+                                "chunked"
+                            )
+                        return response
+
+                    session = await initialize_http_session(client, url)
+                    other_session = await initialize_http_session(client, url)
+                    async with (
+                        client.stream(
+                            "GET",
+                            controller.url,
+                            headers={**session, "Accept": "text/event-stream"},
+                        ) as stream,
+                        client.stream(
+                            "GET",
+                            controller.url,
+                            headers={**other_session, "Accept": "text/event-stream"},
+                        ) as other_stream,
+                    ):
+                        assert stream.status_code == 200
+                        assert other_stream.status_code == 200
+                        response = await client.post(
+                            controller.url,
+                            headers=session,
+                            json={"jsonrpc": "2.0", "id": 2, "method": "ping"},
+                        )
+                        assert response.status_code == 200
+                        response = await client.delete(
+                            controller.url,
+                            headers={**session, "mcp-protocol-version": "invalid"},
+                        )
+                        assert response.status_code == 400
+                        response = await client.delete(
+                            controller.url,
+                            headers={**session, "Authorization": "Bearer invalid"},
+                        )
+                        assert response.status_code == 403
+                        response = await client.delete(
+                            url,
+                            headers=[
+                                ("mcp-session-id", session["mcp-session-id"]),
+                                ("origin", "https://invalid.example"),
+                                ("origin", url.removesuffix("/mcp")),
+                            ],
+                        )
+                        assert response.status_code == 403
+                        async with client.stream(
+                            "GET",
+                            controller.url,
+                            headers={**session, "Accept": "text/event-stream"},
+                        ) as duplicate:
+                            assert duplicate.status_code == 409
+                        response = await terminate(session)
+                        assert response.status_code == 200
+                        await stream.aread()
+                        response = await client.post(
+                            controller.url,
+                            headers=other_session,
+                            json={"jsonrpc": "2.0", "id": 3, "method": "ping"},
+                        )
+                        assert response.status_code == 200
+                        async with client.stream(
+                            "GET",
+                            controller.url,
+                            headers={**other_session, "Accept": "text/event-stream"},
+                        ) as duplicate:
+                            assert duplicate.status_code == 409
+                        response = await terminate(other_session)
+                        assert response.status_code == 200
+                        await other_stream.aread()
+                    response = await client.post(
+                        controller.url,
+                        headers=session,
+                        json={"jsonrpc": "2.0", "id": 3, "method": "ping"},
+                    )
+                    assert response.status_code == 404
+
+            run_in_client_thread(run)
+        assert "Error in standalone SSE writer" not in caplog.text
+
+
+def test_oversized_termination_does_not_close_sse(monkeypatch, caplog) -> None:
+    """The SDK's body limit rejects both fixed-length and chunked DELETEs."""
+    if not hasattr(app_module.transport_security, "RequestBodyLimitMiddleware"):
+        pytest.skip("This MCP SDK does not limit request bodies")
+
+    manager_type = app_module.StreamableHTTPSessionManager
+    limit = 1024
+
+    def limited_manager(**kwargs):
+        kwargs["max_request_body_size"] = limit
+        return manager_type(**kwargs)
+
+    monkeypatch.setattr(app_module, "StreamableHTTPSessionManager", limited_manager)
+    with datalab_test_app_context(console=False) as win:
+        with running_server(win) as controller:
+            url = controller.url
+            assert url is not None
+
+            async def run() -> None:
+                headers = {
+                    "Authorization": f"Bearer {controller.token}",
+                    "Accept": "application/json, text/event-stream",
+                }
+                async with httpx.AsyncClient(headers=headers, timeout=10.0) as client:
+                    session = await initialize_http_session(client, url)
+                    async with client.stream(
+                        "GET",
+                        url,
+                        headers={**session, "Accept": "text/event-stream"},
+                    ) as stream:
+                        assert stream.status_code == 200
+
+                        async def chunks() -> AsyncIterator[bytes]:
+                            yield b"x" * limit
+                            yield b"x"
+
+                        for content in (b"x" * (limit + 1), chunks()):
+                            response = await client.request(
+                                "DELETE", url, headers=session, content=content
+                            )
+                            assert response.status_code == 413
+                            async with client.stream(
+                                "GET",
+                                url,
+                                headers={**session, "Accept": "text/event-stream"},
+                            ) as duplicate:
+                                assert duplicate.status_code == 409
+                        response = await client.delete(url, headers=session)
+                        assert response.status_code == 200
+                        await stream.aread()
+
+            run_in_client_thread(run)
+        assert "Error in standalone SSE writer" not in caplog.text
+
+
+@pytest.mark.parametrize("concurrent_method", ["GET", "DELETE"])
+@pytest.mark.parametrize("headers_sent", [False, True])
+def test_requests_wait_for_session_termination(
+    headers_sent: bool, concurrent_method: str
+) -> None:
+    """Concurrent GET and DELETE requests wait for session termination."""
+
+    async def run() -> None:
+        get_started = asyncio.Event()
+        delete_started = asyncio.Event()
+        finish_delete = asyncio.Event()
+        calls: list[str] = []
+        deleted = False
+
+        class SessionManager(app_module.StreamableHTTPSessionManager):
+            def __init__(self) -> None:
+                if hasattr(app_module.transport_security, "RequestBodyLimitMiddleware"):
+                    self.max_request_body_size = 1024
+
+            async def handle_request(self, scope, receive, send) -> None:
+                nonlocal deleted
+                calls.append(scope["method"])
+                if deleted:
+                    await send({"type": "http.response.start", "status": 404})
+                    await send({"type": "http.response.body", "body": b""})
+                elif scope["method"] == "GET":
+                    get_started.set()
+                    await send({"type": "http.response.start", "status": 200})
+                    await asyncio.Event().wait()
+                else:
+                    delete_started.set()
+                    await finish_delete.wait()
+                    deleted = True
+                    await send({"type": "http.response.start", "status": 200})
+                    await send({"type": "http.response.body", "body": b""})
+
+        settings = app_module.TransportSecuritySettings(
+            enable_dns_rebinding_protection=False
+        )
+        endpoint = app_module._McpEndpoint(SessionManager(), settings)
+        responses: list[dict] = []
+        blocked_start = False
+
+        async def receive():
+            return {"type": "http.request", "body": b""}
+
+        async def send(message) -> None:
+            nonlocal blocked_start
+            if (
+                not headers_sent
+                and not blocked_start
+                and message["type"] == "http.response.start"
+                and message["status"] == 200
+            ):
+                blocked_start = True
+                await asyncio.Event().wait()
+            responses.append(message)
+
+        headers = [(b"mcp-session-id", b"session")]
+        get = {"type": "http", "method": "GET", "headers": headers}
+        delete = {"type": "http", "method": "DELETE", "headers": headers}
+        first = asyncio.create_task(endpoint(get, receive, send))
+        await asyncio.wait_for(get_started.wait(), 5)
+        terminating = asyncio.create_task(endpoint(delete, receive, send))
+        await asyncio.wait_for(delete_started.wait(), 5)
+        assert responses[0]["status"] == (200 if headers_sent else 204)
+        second = asyncio.create_task(
+            endpoint(get if concurrent_method == "GET" else delete, receive, send)
+        )
+        await asyncio.sleep(0)
+        assert calls == ["GET", "DELETE"]
+        finish_delete.set()
+        await asyncio.wait_for(asyncio.gather(first, terminating, second), 5)
+        assert calls == ["GET", "DELETE", concurrent_method]
+        assert responses[-2]["status"] == 404
+
+    asyncio.run(run())
 
 
 def test_fft_with_explicit_target(confirmations: Confirmations) -> None:

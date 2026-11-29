@@ -16,15 +16,29 @@ import contextlib
 import json
 import secrets
 from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+import anyio
 from mcp import types
+from mcp.server import transport_security
 from mcp.server.lowlevel import Server
+from mcp.server.streamable_http import (
+    MCP_PROTOCOL_VERSION_HEADER,
+    MCP_SESSION_ID_HEADER,
+)
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
-from mcp.server.transport_security import TransportSecuritySettings
+from mcp.server.transport_security import (
+    TransportSecurityMiddleware,
+    TransportSecuritySettings,
+)
+from mcp.shared.version import SUPPORTED_PROTOCOL_VERSIONS
 from starlette.applications import Starlette
+from starlette.datastructures import Headers
+from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from datalab import __version__
 from datalab.aiassistant.tools.builtin import json_safe
@@ -152,7 +166,7 @@ class AuthMiddleware:
         self.origins = set(_allowed_origins(port))
         self.get_token = get_token
 
-    async def __call__(self, scope, receive, send) -> None:
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -186,14 +200,113 @@ class AuthMiddleware:
         await self.app(scope, receive, send)
 
 
+@dataclass(eq=False)
+class _GetStream:
+    """An HTTP GET stream belonging to one MCP session."""
+
+    cancel: anyio.CancelScope
+    done: anyio.Event
+    response_started: bool = False
+    response_complete: bool = False
+
+
 class _McpEndpoint:
     """ASGI endpoint passing the requests to the session manager."""
 
-    def __init__(self, session_manager: StreamableHTTPSessionManager) -> None:
+    def __init__(
+        self,
+        session_manager: StreamableHTTPSessionManager,
+        security_settings: TransportSecuritySettings,
+    ) -> None:
         self.session_manager = session_manager
+        self.security = TransportSecurityMiddleware(security_settings)
+        self.get_streams: dict[str, set[_GetStream]] = {}
+        self.closing: dict[str, anyio.Event] = {}
+        self.delete_request: ASGIApp = self._handle_delete
+        # MCP 1.30 limits request bodies before handling them; 1.24 has no limit.
+        # Reuse the SDK's limiter before closing a GET so a rejected DELETE
+        # cannot disconnect an otherwise valid stream.
+        max_body_size = getattr(session_manager, "max_request_body_size", None)
+        if max_body_size is not None:
+            limiter = getattr(transport_security, "RequestBodyLimitMiddleware")
+            self.delete_request = limiter(self._handle_delete, max_body_size)
 
-    async def __call__(self, scope, receive, send) -> None:
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        headers = Headers(scope=scope)
+        session_id = headers.get(MCP_SESSION_ID_HEADER)
+        if scope["method"] == "GET" and session_id:
+            await self._wait_for_close(session_id)
+            await self._handle_get(session_id, scope, receive, send)
+            return
+        if scope["method"] == "DELETE":
+            await self.delete_request(scope, receive, send)
+            return
         await self.session_manager.handle_request(scope, receive, send)
+
+    async def _handle_delete(self, scope: Scope, receive: Receive, send: Send) -> None:
+        headers = Headers(scope=scope)
+        session_id = headers.get(MCP_SESSION_ID_HEADER)
+        version = headers.get(MCP_PROTOCOL_VERSION_HEADER)
+        # Leave invalid termination requests to the SDK without closing a stream.
+        if (
+            not session_id
+            or (version is not None and version not in SUPPORTED_PROTOCOL_VERSIONS)
+            or await self.security.validate_request(Request(scope)) is not None
+        ):
+            await self.session_manager.handle_request(scope, receive, send)
+            return
+        await self._wait_for_close(session_id)
+        done = self.closing[session_id] = anyio.Event()
+        # The SDK closes both ends of the GET stream on DELETE. Let its writer
+        # finish first, or AnyIO 4.16 logs normal shutdown as an error.
+        try:
+            streams = tuple(self.get_streams.get(session_id, ()))
+            for stream in streams:
+                stream.cancel.cancel()
+            with anyio.fail_after(5):
+                for stream in streams:
+                    await stream.done.wait()
+            await self.session_manager.handle_request(scope, receive, send)
+        finally:
+            del self.closing[session_id]
+            done.set()
+
+    async def _wait_for_close(self, session_id: str) -> None:
+        while session_id in self.closing:
+            await self.closing[session_id].wait()
+
+    async def _handle_get(
+        self, session_id: str, scope: Scope, receive: Receive, send: Send
+    ) -> None:
+        stream = _GetStream(anyio.CancelScope(), anyio.Event())
+        self.get_streams.setdefault(session_id, set()).add(stream)
+
+        async def send_response(message: Message) -> None:
+            await send(message)
+            if message["type"] == "http.response.start":
+                stream.response_started = True
+            elif message["type"] == "http.response.body" and not message.get(
+                "more_body", False
+            ):
+                stream.response_complete = True
+
+        try:
+            with stream.cancel:
+                await self.session_manager.handle_request(scope, receive, send_response)
+            if stream.cancel.cancel_called and not stream.response_complete:
+                if not stream.response_started:
+                    await send(
+                        {"type": "http.response.start", "status": 204, "headers": []}
+                    )
+                await send(
+                    {"type": "http.response.body", "body": b"", "more_body": False}
+                )
+        finally:
+            streams = self.get_streams[session_id]
+            streams.remove(stream)
+            if not streams:
+                del self.get_streams[session_id]
+            stream.done.set()
 
 
 def build_app(executor: McpToolExecutor, port: int, get_token: Callable[[], str]):
@@ -206,13 +319,13 @@ def build_app(executor: McpToolExecutor, port: int, get_token: Callable[[], str]
         port: Port of the server.
         get_token: Callable returning the current token.
     """
+    security_settings = TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=_allowed_hosts(port),
+        allowed_origins=_allowed_origins(port),
+    )
     session_manager = StreamableHTTPSessionManager(
-        app=build_mcp_server(executor),
-        security_settings=TransportSecuritySettings(
-            enable_dns_rebinding_protection=True,
-            allowed_hosts=_allowed_hosts(port),
-            allowed_origins=_allowed_origins(port),
-        ),
+        app=build_mcp_server(executor), security_settings=security_settings
     )
 
     @contextlib.asynccontextmanager
@@ -221,7 +334,9 @@ def build_app(executor: McpToolExecutor, port: int, get_token: Callable[[], str]
             yield
 
     app = Starlette(
-        routes=[Route(MCP_PATH, endpoint=_McpEndpoint(session_manager))],
+        routes=[
+            Route(MCP_PATH, endpoint=_McpEndpoint(session_manager, security_settings))
+        ],
         lifespan=lifespan,
     )
     return AuthMiddleware(app, port, get_token)
