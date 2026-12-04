@@ -285,13 +285,13 @@ msgid "Allow AI to create and run macros (Python code)"
 msgstr "Autoriser l'IA à créer et exécuter des macros (code Python)"
 
 msgid ""
-"When enabled, the AI assistant may create and execute Python macros with full access to DataLab through the RemoteProxy API. Each macro execution still requires explicit user confirmation.\n"
+"When enabled, the AI assistant and the external assistants (MCP) may create and execute Python macros with full access to DataLab through the RemoteProxy API. Each macro execution still requires explicit user confirmation.\n"
 "\n"
-"Disable this option if you do not want the AI to be able to propose arbitrary code execution at all (the macro tool is then hidden from the model entirely)."
+"Disable this option if you do not want any AI to be able to propose arbitrary code execution at all (the macro tool is then hidden from the models entirely)."
 msgstr ""
-"Lorsque cette option est activée, l'assistant IA peut créer et exécuter des macros Python avec un accès complet à DataLab via l'API RemoteProxy. Chaque exécution de macro nécessite toujours une confirmation explicite de l'utilisateur.\n"
+"Lorsque cette option est activée, l'assistant IA et les assistants externes (MCP) peuvent créer et exécuter des macros Python avec un accès complet à DataLab via l'API RemoteProxy. Chaque exécution de macro nécessite toujours une confirmation explicite de l'utilisateur.\n"
 "\n"
-"Désactivez cette option si vous ne souhaitez pas que l'IA puisse proposer l'exécution de code arbitraire (l'outil de macro est alors entièrement masqué pour le modèle)."
+"Désactivez cette option si vous ne souhaitez pas qu'une IA puisse proposer l'exécution de code arbitraire (l'outil de macro est alors entièrement masqué pour les modèles)."
 
 msgid "AI Assistant — Confirm tool call"
 msgstr "Assistant IA — Confirmer l'appel d'outil"
@@ -301,6 +301,9 @@ msgstr "L'assistant IA demande à exécuter l'action suivante :"
 
 msgid "This macro will not be executed: approving only offers it for saving to the Macro panel."
 msgstr "Cette macro ne sera pas exécutée : l'approuver permet seulement de l'enregistrer dans le panneau de macros."
+
+msgid "This macro will not be executed: approving adds it to the Macro panel."
+msgstr "Cette macro ne sera pas exécutée : l'approuver l'ajoute au panneau de macros."
 
 msgid "Parameters:"
 msgstr "Paramètres :"
@@ -6074,8 +6077,8 @@ msgstr "Le serveur MCP nécessite le paquet 'mcp' : installez-le avec 'pip insta
 msgid "Connect an external assistant"
 msgstr "Connecter un assistant externe"
 
-msgid "The MCP server lets an external assistant (e.g. VS Code Copilot) use the tools of the AI Assistant on this DataLab session. It listens on this computer only and needs the token below. Unless you approve its calls automatically, you confirm every action modifying the workspace, as in the AI Assistant panel."
-msgstr "Le serveur MCP permet à un assistant externe (par exemple VS Code Copilot) d'utiliser les outils de l'Assistant IA sur cette session de DataLab. Il n'écoute que sur cet ordinateur et nécessite le jeton ci-dessous. Sauf si vous approuvez automatiquement ses appels, vous confirmez chaque action modifiant l'espace de travail, comme dans le panneau Assistant IA."
+msgid "The MCP server lets an external assistant (e.g. VS Code Copilot) use the tools of the AI Assistant on this DataLab session. It listens on this computer only and needs the token below. Unless you approve its calls automatically, you confirm every action modifying the workspace, as in the AI Assistant panel. You always confirm macro runs."
+msgstr "Le serveur MCP permet à un assistant externe (par exemple VS Code Copilot) d'utiliser les outils de l'Assistant IA sur cette session de DataLab. Il n'écoute que sur cet ordinateur et nécessite le jeton ci-dessous. Sauf si vous approuvez automatiquement ses appels, vous confirmez chaque action modifiant l'espace de travail, comme dans le panneau Assistant IA. Vous confirmez toujours l'exécution des macros."
 
 msgid "Renew"
 msgstr "Renouveler"
@@ -6150,14 +6153,14 @@ msgstr "Permettre à un assistant externe (par exemple VS Code Copilot) d'utilis
 msgid "Approve external assistant calls automatically"
 msgstr "Approuver automatiquement les appels des assistants externes"
 
-msgid "When enabled, the tool calls of external assistants (MCP) run without confirmation,<br>including those modifying the workspace.<br>When disabled (default), you confirm each action modifying the workspace.<br>Read-only tools never need confirmation."
-msgstr "Si cette option est activée, les appels d'outils des assistants externes (MCP) s'exécutent sans confirmation,<br>y compris ceux modifiant l'espace de travail.<br>Si elle est désactivée (par défaut), vous confirmez chaque action modifiant l'espace de travail.<br>Les outils en lecture seule ne nécessitent jamais de confirmation."
+msgid "When enabled, the tool calls of external assistants (MCP) run without confirmation,<br>including those modifying the workspace, except macro runs, which you always confirm.<br>When disabled (default), you confirm each action modifying the workspace.<br>Read-only tools never need confirmation."
+msgstr "Si cette option est activée, les appels d'outils des assistants externes (MCP) s'exécutent sans confirmation,<br>y compris ceux modifiant l'espace de travail, sauf l'exécution des macros, que vous confirmez toujours.<br>Si elle est désactivée (par défaut), vous confirmez chaque action modifiant l'espace de travail.<br>Les outils en lecture seule ne nécessitent jamais de confirmation."
 
-msgid "Approve the calls automatically (no confirmation)"
-msgstr "Approuver automatiquement les appels (sans confirmation)"
+msgid "Approve the calls automatically (except macro runs)"
+msgstr "Approuver automatiquement les appels (sauf l'exécution des macros)"
 
-msgid "Run the tool calls of external assistants without confirmation, including those modifying the workspace"
-msgstr "Exécuter les appels d'outils des assistants externes sans confirmation, y compris ceux modifiant l'espace de travail"
+msgid "Run the tool calls of external assistants without confirmation, including those modifying the workspace, except macro runs"
+msgstr "Exécuter les appels d'outils des assistants externes sans confirmation, y compris ceux modifiant l'espace de travail, sauf l'exécution des macros"
 
 msgid "MCP server…"
 msgstr "Serveur MCP…"

@@ -8,7 +8,9 @@ Each tool exposes a :class:`Tool` dataclass containing:
 - a name and a description (sent to the LLM),
 - a JSON schema (sent to the LLM, OpenAI function-calling format),
 - a handler ``(proxy, mainwindow, **kwargs) -> dict``,
-- a ``readonly`` flag (read-only inspection tools may be auto-approved).
+- a ``readonly`` flag (read-only inspection tools may be auto-approved),
+- optional indications that a call runs code (always confirmed) or code that
+  DataLab does not control.
 
 The registry validates the arguments against the JSON schema before calling
 the handler, for every client (AI Assistant chat, MCP server).
@@ -19,6 +21,7 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import json
+import time
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Callable
@@ -64,6 +67,33 @@ def is_non_interactive() -> bool:
     return _NON_INTERACTIVE.get()
 
 
+_CALL_DEADLINE: contextvars.ContextVar[float | None] = contextvars.ContextVar(
+    "datalab_tools_call_deadline", default=None
+)
+
+
+@contextlib.contextmanager
+def call_deadline(deadline: float | None) -> Iterator[None]:
+    """Run tools with the time by which their call must return.
+
+    Args:
+        deadline: Value of :func:`time.monotonic` after which the caller gives up
+         waiting for the result (e.g. the timeout of an MCP call), or None.
+    """
+    token = _CALL_DEADLINE.set(deadline)
+    try:
+        yield
+    finally:
+        _CALL_DEADLINE.reset(token)
+
+
+def remaining_call_time() -> float | None:
+    """Return the time left (seconds) before the caller gives up waiting for the
+    result of the current tool call, or None without :func:`call_deadline`."""
+    deadline = _CALL_DEADLINE.get()
+    return None if deadline is None else deadline - time.monotonic()
+
+
 @dataclass
 class Tool:
     """Definition of an LLM-callable tool.
@@ -76,6 +106,11 @@ class Tool:
          and returning a JSON-serializable value.
         readonly: If True, the tool is considered safe (read-only) and may
          be auto-approved depending on user preferences.
+        executes_code: Optional callable returning True if a call with the given
+         arguments executes arbitrary Python code (e.g. a macro). The user
+         confirms such calls even when the calls are approved automatically.
+        open_world: If True, the tool runs code that DataLab does not control
+         (e.g. macros or plugin actions), which may act beyond DataLab.
     """
 
     name: str
@@ -83,6 +118,8 @@ class Tool:
     parameters: dict[str, Any]
     handler: ToolHandler
     readonly: bool = False
+    executes_code: Callable[[dict[str, Any]], bool] | None = None
+    open_world: bool = False
 
     def needs_confirmation(self, auto_approve_readonly: bool) -> bool:
         """Return True if the user must confirm a call of this tool.
@@ -92,6 +129,14 @@ class Tool:
              confirmation.
         """
         return not (self.readonly and auto_approve_readonly)
+
+    def runs_code(self, arguments: dict[str, Any]) -> bool:
+        """Return True if a call with ``arguments`` executes arbitrary code.
+
+        Args:
+            arguments: Tool arguments.
+        """
+        return self.executes_code is not None and self.executes_code(arguments)
 
     def to_schema(self) -> dict[str, Any]:
         """Return the JSON schema sent to the LLM (OpenAI format)."""

@@ -134,7 +134,8 @@ explicit confirmation.
         with their units
     * - ``trigger_plugin_action``
       - ..
-      - Trigger a plugin action by its menu path
+      - Trigger a plugin action by its menu path, on given objects or on the
+        selected ones
     * - ``create_synthetic_signal``
       - ..
       - Create a synthetic signal (sine, cosine, Gaussian, noise, ramp)
@@ -155,7 +156,8 @@ explicit confirmation.
 
     The ``create_and_run_macro`` tool is only exposed to the model when the
     **Allow AI to create and run macros** option is enabled. When it is
-    disabled, the assistant cannot even propose arbitrary code execution.
+    disabled, the assistant cannot even propose arbitrary code execution. This
+    option applies to external assistants too (see :ref:`mcp_server`).
 
 Confirming tool calls
 ---------------------

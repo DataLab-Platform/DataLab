@@ -115,7 +115,8 @@ class MainSettings(gds.DataSet):
         _("Approve external assistant calls automatically"),
         help=_(
             "When enabled, the tool calls of external assistants (MCP) run without "
-            "confirmation,<br>including those modifying the workspace."
+            "confirmation,<br>including those modifying the workspace, except "
+            "macro runs, which you always confirm."
             "<br>When disabled (default), you confirm each action modifying the "
             "workspace.<br>Read-only tools never need confirmation."
         ),
@@ -793,12 +794,13 @@ class AISettings(gds.DataSet):
         _("Allow AI to create and run macros (Python code)"),
         default=True,
         help=_(
-            "When enabled, the AI assistant may create and execute Python "
-            "macros with full access to DataLab through the RemoteProxy API. "
-            "Each macro execution still requires explicit user confirmation.\n\n"
-            "Disable this option if you do not want the AI to be able to "
+            "When enabled, the AI assistant and the external assistants (MCP) may "
+            "create and execute Python macros with full access to DataLab through "
+            "the RemoteProxy API. Each macro execution still requires explicit "
+            "user confirmation.\n\n"
+            "Disable this option if you do not want any AI to be able to "
             "propose arbitrary code execution at all (the macro tool is then "
-            "hidden from the model entirely)."
+            "hidden from the models entirely)."
         ),
     )
 

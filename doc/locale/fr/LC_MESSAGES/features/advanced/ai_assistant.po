@@ -171,8 +171,8 @@ msgstr "Renvoyer les résultats d'analyse enregistrés dans les objets (par exem
 msgid "``trigger_plugin_action``"
 msgstr ""
 
-msgid "Trigger a plugin action by its menu path"
-msgstr "Déclencher une action de plugin par son chemin de menu"
+msgid "Trigger a plugin action by its menu path, on given objects or on the selected ones"
+msgstr "Déclencher une action de plugin par son chemin de menu, sur des objets donnés ou sur les objets sélectionnés"
 
 msgid "``create_synthetic_signal``"
 msgstr ""
@@ -204,8 +204,8 @@ msgstr ""
 msgid "Create and execute a Python macro, or only propose it for saving"
 msgstr "Créer et exécuter une macro Python, ou seulement la proposer à l'enregistrement"
 
-msgid "The ``create_and_run_macro`` tool is only exposed to the model when the **Allow AI to create and run macros** option is enabled. When it is disabled, the assistant cannot even propose arbitrary code execution."
-msgstr "L'outil ``create_and_run_macro`` n'est exposé au modèle que si l'option **Autoriser l'IA à créer et exécuter des macros** est activée. Lorsqu'elle est désactivée, l'assistant ne peut même pas proposer l'exécution de code arbitraire."
+msgid "The ``create_and_run_macro`` tool is only exposed to the model when the **Allow AI to create and run macros** option is enabled. When it is disabled, the assistant cannot even propose arbitrary code execution. This option applies to external assistants too (see :ref:`mcp_server`)."
+msgstr "L'outil ``create_and_run_macro`` n'est exposé au modèle que si l'option **Autoriser l'IA à créer et exécuter des macros** est activée. Lorsqu'elle est désactivée, l'assistant ne peut même pas proposer l'exécution de code arbitraire. Cette option s'applique aussi aux assistants externes (voir :ref:`mcp_server`)."
 
 msgid "Confirming tool calls"
 msgstr "Confirmation des appels d'outils"

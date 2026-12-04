@@ -24,6 +24,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+from qtpy import QtCore as QC
 from qtpy import QtWidgets as QW
 
 pytest.importorskip("mcp")
@@ -41,12 +42,13 @@ from datalab.aiassistant.widgets.toolconfirmdialog import (  # noqa: E402
 )
 from datalab.config import Conf  # noqa: E402
 from datalab.gui import main as main_module  # noqa: E402
+from datalab.gui.actionhandler import ActionCategory  # noqa: E402
 from datalab.mcpserver import app as app_module  # noqa: E402
 from datalab.mcpserver import auth, connection  # noqa: E402
 from datalab.mcpserver import controller as controller_module
 from datalab.mcpserver.actions import bridge_command, stdio_configuration  # noqa: E402
 from datalab.mcpserver.controller import McpServerController  # noqa: E402
-from datalab.mcpserver.policy import EXCLUDED_TOOLS  # noqa: E402
+from datalab.mcpserver.policy import MACRO_TOOL  # noqa: E402
 from datalab.objectmodel import get_uuid  # noqa: E402
 from datalab.tests import datalab_test_app_context  # noqa: E402
 
@@ -82,6 +84,20 @@ def fixture_confirmations(monkeypatch) -> Confirmations:
     confirmations = Confirmations()
     monkeypatch.setattr(ToolConfirmDialog, "confirm", confirmations.confirm)
     return confirmations
+
+
+@pytest.fixture(name="isolated_macro_caches")
+def fixture_isolated_macro_caches(tmp_path, monkeypatch) -> None:
+    """Keep the user's recent-macro and recovery caches untouched."""
+
+    def fake_path(filename: str) -> str:
+        return str(tmp_path / filename)
+
+    for module in ("recentmacros", "macrorecovery"):
+        monkeypatch.setattr(
+            f"datalab.utils.{module}.Configuration.get_path",
+            staticmethod(fake_path),
+        )
 
 
 def run_in_client_thread(coro_factory, timeout: float = 60.0) -> Any:
@@ -200,11 +216,14 @@ def test_published_tools_and_list_objects(confirmations: Confirmations) -> None:
                 return tools, listing
 
             tools, listing = with_session(controller, run)
-        expected = set(build_default_registry().tools) - set(EXCLUDED_TOOLS)
+        expected = set(build_default_registry().tools)
         assert {tool.name for tool in tools} == expected
         annotations = {tool.name: tool.annotations for tool in tools}
         assert annotations["list_objects"].readOnlyHint is True
         assert annotations["apply_operation"].readOnlyHint is False
+        assert annotations["apply_operation"].openWorldHint is False
+        assert annotations[MACRO_TOOL].openWorldHint is True
+        assert annotations["trigger_plugin_action"].openWorldHint is True
         objects = listing.structuredContent["objects"]
         assert [obj["uuid"] for obj in objects] == [uuid1, uuid2]
         assert confirmations.calls == []  # Read-only tools are approved
@@ -511,7 +530,7 @@ def test_refusal_and_errors(confirmations: Confirmations) -> None:
                 controller,
                 ("apply_operation", {"name": "fft", "target_uuids": [uuid]}),
                 ("apply_operation", {"name": "fft", "target_uuids": "x"}),
-                ("create_and_run_macro", {"code": "print(1)"}),
+                ("no_such_tool", {}),
                 ("list_objects", {"panel": "spectrum"}),
                 ("apply_operation", {"name": "fft", "target_uuids": ["nope"]}),
             )
@@ -724,7 +743,7 @@ def test_stdio_bridge(confirmations: Confirmations, caplog) -> None:
                         return tools, listing, applied
 
             tools, listing, applied = run_in_client_thread(run)
-        assert tools == set(build_default_registry().tools) - set(EXCLUDED_TOOLS)
+        assert tools == set(build_default_registry().tools)
         assert not listing.isError
         assert not applied.isError
         assert confirmations.calls[0][2] == "DataLab bridge test client"
@@ -1061,7 +1080,9 @@ def test_stdio_configuration_uses_default_path_without_arguments() -> None:
     sys.platform != "linux", reason="XDG configuration is Linux-specific"
 )
 def test_nondefault_xdg_configuration_path(monkeypatch, tmp_path) -> None:
-    from datalab.config import get_config_path  # pylint: disable=import-outside-toplevel
+    from datalab.config import (
+        get_config_path,  # pylint: disable=import-outside-toplevel
+    )
 
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     path = Path(get_config_path(connection.CONNECTION_FILE_NAME))
@@ -1191,3 +1212,162 @@ def test_auto_approve(confirmations: Confirmations) -> None:
     finally:
         Conf.ai_auto_approve_readonly.set(readonly_option)
         Conf.mcp_auto_approve.set(False)
+
+
+def run_in_event_loop(func) -> Any:
+    """Run ``func()`` while the Qt event loop runs, and return its result.
+
+    A macro run waits for the macro in a nested event loop, which returns at once
+    after a previous test application has quit outside of its event loop.
+    """
+    outcome: dict[str, Any] = {}
+
+    def target() -> None:
+        try:
+            outcome["value"] = func()
+        except BaseException as exc:  # pylint: disable=broad-exception-caught
+            outcome["error"] = exc
+        finally:
+            QW.QApplication.quit()
+
+    QC.QTimer.singleShot(0, target)
+    QW.QApplication.instance().exec_()
+    if "error" in outcome:
+        raise outcome["error"]
+    return outcome["value"]
+
+
+def test_macro_tool_follows_the_ai_option(confirmations: Confirmations) -> None:
+    """The macro tool is published while AI macros are allowed, without restart."""
+    with datalab_test_app_context(console=False) as win:
+        with running_server(win) as controller:
+
+            async def run(session: ClientSession) -> set[str]:
+                return {tool.name for tool in (await session.list_tools()).tools}
+
+            with Conf.ai_expose_macro_tool.context(False):
+                hidden = with_session(controller, run)
+                refused = call_tool(
+                    controller, MACRO_TOOL, {"title": "Macro", "code": "print(1)"}
+                )
+            shown = with_session(controller, run)
+    assert MACRO_TOOL not in hidden and MACRO_TOOL in shown
+    assert error_text(refused).startswith("refused:")
+    assert "Allow AI to create and run macros" in error_text(refused)
+    assert confirmations.calls == []
+
+
+@pytest.mark.usefixtures("isolated_macro_caches")
+def test_macros(confirmations: Confirmations) -> None:
+    """Macro runs are confirmed even when the calls are approved automatically;
+    without running it, a macro is added to the Macro panel."""
+    with datalab_test_app_context(console=False, exec_loop=False) as win:
+        titles = win.macropanel.get_macro_titles()
+        with running_server(win) as controller, Conf.mcp_auto_approve.context(True):
+            confirmations.answer = False
+            refused = call_tool(
+                controller, MACRO_TOOL, {"title": "Refused", "code": "print(1)"}
+            )
+            added = call_tool(
+                controller,
+                MACRO_TOOL,
+                {"title": "Written", "code": "print(2)", "autorun": False},
+            )
+            confirmations.answer = True
+            ran = run_in_event_loop(
+                lambda: call_tool(
+                    controller, MACRO_TOOL, {"title": "Answer", "code": "print(6 * 7)"}
+                )
+            )
+        assert error_text(refused).startswith("refused:")
+        assert not added.isError, added.content[0].text
+        assert "_macro" not in added.structuredContent
+        assert list(win.macropanel.get_macro_titles()) == [*titles, "Written"]
+        assert not ran.isError, ran.content[0].text
+        assert ran.structuredContent["ok"], ran.structuredContent
+        assert "42" in ran.structuredContent["console_output"]
+        assert "_macro" not in ran.structuredContent
+        assert [call[0] for call in confirmations.calls] == [MACRO_TOOL, MACRO_TOOL]
+
+
+def test_load_file(confirmations: Confirmations, tmp_path: Path) -> None:
+    """Files are given by absolute paths, and RAW images need import parameters:
+    other calls are refused before their confirmation."""
+    data = np.arange(12.0).reshape(3, 4)
+    path = tmp_path / "image.npy"
+    np.save(path, data)
+    raw = tmp_path / "image.raw"
+    raw.write_bytes(data.astype(np.uint8).tobytes())
+    with datalab_test_app_context(console=False) as win:
+        with running_server(win) as controller:
+            relative, missing, raw_result, loaded = call_tools(
+                controller,
+                ("load_file", {"filename": "image.npy", "panel": "image"}),
+                (
+                    "load_file",
+                    {"filename": str(tmp_path / "missing.npy"), "panel": "image"},
+                ),
+                ("load_file", {"filename": str(raw), "panel": "image"}),
+                ("load_file", {"filename": str(path), "panel": "image"}),
+            )
+        for result in (relative, missing, raw_result):
+            assert error_text(result).startswith("invalid:")
+        assert "absolute path" in error_text(relative)
+        assert "import_parameters" in error_text(raw_result)
+        assert not loaded.isError, loaded.content[0].text
+        (obj,) = loaded.structuredContent["loaded"]
+        assert np.array_equal(win.imagepanel.objmodel[obj["uuid"]].data, data)
+        assert [call[0] for call in confirmations.calls] == ["load_file"]
+
+
+def add_plugin_actions(win) -> None:
+    """Add a plugin menu to the signal panel."""
+    acthandler = win.signalpanel.acthandler
+
+    def double() -> None:
+        (obj,) = win.signalpanel.objview.get_sel_objects()
+        win.add_signal("Double", obj.x, 2 * obj.y)
+
+    def fail() -> None:
+        raise ValueError("Plugin failure")
+
+    with acthandler.new_category(ActionCategory.PLUGINS):
+        with acthandler.new_menu("MCP test plugin"):
+            acthandler.new_action(
+                "Double the signal", triggered=double, select_condition="exactly_one"
+            )
+            acthandler.new_action("Fail", triggered=fail, select_condition="always")
+
+
+def test_plugin_actions(confirmations: Confirmations) -> None:
+    """Plugin actions run on the given targets; their errors are reported."""
+    with datalab_test_app_context(console=False) as win:
+        add_plugin_actions(win)
+        x = np.linspace(0, 1, 100)
+        target = add_signal(win, "Target", x, np.sin(x))
+        add_signal(win, "Other", x, np.cos(x))  # Selected object
+        with running_server(win) as controller:
+            listing, triggered, failed, after = call_tools(
+                controller,
+                ("list_plugin_actions", {"panel": "signal"}),
+                (
+                    "trigger_plugin_action",
+                    {"action": "double the signal", "target_uuids": [target]},
+                ),
+                ("trigger_plugin_action", {"action": "Fail"}),
+                ("list_objects", {"panel": "signal"}),
+            )
+        paths = {
+            entry["menu_path"] for entry in listing.structuredContent["plugin_actions"]
+        }
+        assert {"MCP test plugin/Double the signal", "MCP test plugin/Fail"} <= paths
+        assert not triggered.isError, triggered.content[0].text
+        (created,) = triggered.structuredContent["created_objects"]
+        assert np.allclose(win.signalpanel.objmodel[created["uuid"]].y, 2 * np.sin(x))
+        assert error_text(failed).startswith("failed: ValueError: Plugin failure")
+        assert not after.isError
+        assert len(after.structuredContent["objects"]) == 3
+        # The confirmation shows the action found and its panel
+        arguments = confirmations.calls[0][1]
+        assert arguments["action"] == "MCP test plugin/Double the signal"
+        assert arguments["panel"] == "signal"

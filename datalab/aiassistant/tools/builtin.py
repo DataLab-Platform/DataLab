@@ -19,7 +19,12 @@ from __future__ import annotations
 
 import ast
 import base64
+import contextlib
 import inspect
+import os.path as osp
+import sys
+import traceback
+from collections.abc import Iterator
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
@@ -38,8 +43,10 @@ from datalab.aiassistant.tools.registry import (
     ToolRegistry,
     ToolResult,
     is_non_interactive,
+    remaining_call_time,
 )
 from datalab.gui.actionhandler import ActionCategory
+from datalab.gui.panel.image import is_raw_image_file
 from datalab.gui.processor.base import computation_messages_collected
 from datalab.objectmodel import get_uuid
 
@@ -254,12 +261,17 @@ def _normalise(text: str) -> str:
     return (text or "").replace("&", "").replace("…", "").replace("...", "").strip()
 
 
-def _action_matches(path: list[str], query: str) -> bool:
+def _action_matches(path: list[str], query: str, exact: bool = False) -> bool:
     """Match a plugin action path against a user-provided query string.
 
     Accepts either the full ``"Plugin/Submenu/Action"`` path or just the
     leaf action title. Matching is case-insensitive and tolerant of Qt
     mnemonics ('&') and trailing ellipses.
+
+    Args:
+        path: Menu path of the action.
+        query: Action title or menu path, possibly partial.
+        exact: If True, the query must be the full menu path or the action title.
     """
     norm_path = [_normalise(p).lower() for p in path]
     full = "/".join(norm_path)
@@ -268,6 +280,8 @@ def _action_matches(path: list[str], query: str) -> bool:
         return False
     if q in (full, norm_path[-1]):
         return True
+    if exact:
+        return False
     # Allow partial path match (e.g. "Correction/Corriger le spectre")
     q_parts = [p for p in q.split("/") if p]
     return all(part in full for part in q_parts) or q in norm_path[-1]
@@ -297,14 +311,26 @@ def _tool_list_plugin_actions(
     return {"plugin_actions": plugins_info}
 
 
-def _tool_trigger_plugin_action(
-    proxy: LocalProxy,
+def _find_plugin_action(
     mainwindow: DLMainWindow,
     action: str,
     panel: str | None = None,
     plugin: str | None = None,
-) -> dict[str, Any]:
-    """Trigger a plugin menu action by name or full menu path."""
+) -> tuple[Any, list[str], QW.QAction]:
+    """Return the panel, the menu path and the plugin action matching ``action``.
+
+    Exact matches (full menu path or action title) take precedence over partial
+    matches.
+
+    Args:
+        mainwindow: DataLab main window.
+        action: Action title or menu path.
+        panel: Panel hosting the action, or None to search both panels.
+        plugin: Name of the plugin providing the action, or None.
+
+    Raises:
+        ValueError: No action or several actions match.
+    """
     if panel is None:
         panels = [mainwindow.signalpanel, mainwindow.imagepanel]
     else:
@@ -320,6 +346,8 @@ def _tool_trigger_plugin_action(
                 continue
             if _action_matches(path, action):
                 candidates.append((panel_widget, path, qaction))
+    exact = [c for c in candidates if _action_matches(c[1], action, exact=True)]
+    candidates = exact or candidates
 
     if not candidates:
         raise ValueError(
@@ -333,22 +361,66 @@ def _tool_trigger_plugin_action(
             f"Ambiguous plugin action {action!r}, multiple matches: {paths}. "
             "Pass an exact 'menu_path' (and 'plugin'/'panel' if needed)."
         )
+    return candidates[0]
 
-    panel_widget, path, qaction = candidates[0]
+
+@contextlib.contextmanager
+def _slot_errors_captured() -> Iterator[list[BaseException]]:
+    """Capture the exceptions raised meanwhile by the slots of Qt signals.
+
+    Qt cannot propagate an exception raised by a slot to the code emitting the
+    signal (e.g. :meth:`QAction.trigger`): PyQt passes it to
+    :data:`sys.excepthook` instead, and aborts if that hook is the default one.
+
+    Yields:
+        The list of the exceptions captured while the context runs.
+    """
+    errors: list[BaseException] = []
+    previous = sys.excepthook
+
+    def excepthook(exc_type, exc_value, exc_traceback) -> None:
+        traceback.print_exception(exc_type, exc_value, exc_traceback)
+        errors.append(exc_value)
+
+    sys.excepthook = excepthook
+    try:
+        yield errors
+    finally:
+        sys.excepthook = previous
+
+
+def _tool_trigger_plugin_action(
+    proxy: LocalProxy,
+    mainwindow: DLMainWindow,
+    action: str,
+    panel: str | None = None,
+    plugin: str | None = None,
+    target_uuids: list[str] | None = None,
+) -> dict[str, Any]:
+    """Trigger a plugin menu action by name or full menu path."""
+    panel_widget, path, qaction = _find_plugin_action(mainwindow, action, panel, plugin)
     # Activate the panel hosting the action so that select-conditions and
     # the plugin's `signalpanel`/`imagepanel` accessors target the right one.
     proxy.set_current_panel(panel_widget.PANEL_STR_ID)
+    if target_uuids:
+        _check_uuids(panel_widget, target_uuids)
+        panel_widget.objview.select_objects(target_uuids)
+    menu_path = "/".join(path)
     if not qaction.isEnabled():
         raise ValueError(
-            f"Plugin action {'/'.join(path)!r} is currently disabled. "
-            "Make sure a compatible object is selected (use 'list_objects' "
-            "and 'select_objects' first)."
+            f"Plugin action {menu_path!r} is currently disabled: pass the UUIDs of "
+            "compatible objects as 'target_uuids' (see 'list_objects')."
         )
-    qaction.trigger()
+    uuids_before = _object_uuids(mainwindow)
+    with _slot_errors_captured() as errors:
+        qaction.trigger()
+    if errors:
+        raise errors[0]
     return {
         "panel": panel_widget.PANEL_STR_ID,
         "plugin": path[0],
-        "menu_path": "/".join(path),
+        "menu_path": menu_path,
+        "created_objects": _created_objects(mainwindow, uuids_before),
     }
 
 
@@ -425,6 +497,35 @@ def _tool_create_synthetic_image(
     return {"title": title, "shape": [h, w], "kind": kind}
 
 
+def _check_file_to_load(
+    panel_widget, filename: str, import_parameters: dict[str, Any] | None
+) -> None:
+    """Check that a file can be loaded without any dialog box.
+
+    Raises:
+        ValueError: The path is relative or the file does not exist, or the import
+         parameters of a RAW image are missing.
+    """
+    # A relative path would be resolved from the working directory of DataLab,
+    # not from the one of the caller
+    if not osp.isabs(filename):
+        raise ValueError(
+            f"{filename!r} is not an absolute path: give the absolute path of the "
+            "file on the computer running DataLab."
+        )
+    if not osp.isfile(filename):
+        raise ValueError(f"No such file: {filename!r}.")
+    if (
+        panel_widget.PANEL_STR_ID == "image"
+        and is_raw_image_file(filename)
+        and not import_parameters
+    ):
+        raise ValueError(
+            "Headerless RAW image files need 'import_parameters' describing their "
+            "binary layout (at least 'dtype', 'width' and 'height')."
+        )
+
+
 def _tool_load_file(
     proxy: LocalProxy,
     mainwindow: DLMainWindow,
@@ -433,6 +534,8 @@ def _tool_load_file(
     import_parameters: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     panel_widget = _resolve_panel(mainwindow, panel)
+    if is_non_interactive():
+        _check_file_to_load(panel_widget, filename, import_parameters)
     proxy.set_current_panel(panel_widget.PANEL_STR_ID)
     param = None
     if import_parameters:
@@ -548,6 +651,77 @@ def freeze_operation_targets(
     return arguments
 
 
+def resolve_call_arguments(
+    mainwindow: DLMainWindow, name: str, arguments: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the arguments of a tool call checked and resolved on the workspace.
+
+    Called before the confirmation of a call made without any dialog box (e.g. by
+    an external assistant): invalid calls are refused before the user confirms
+    them, the confirmation shows the targets, and changing the selection
+    meanwhile does not change them.
+
+    - 'apply_operation': see :func:`freeze_operation_targets`.
+    - 'trigger_plugin_action': the panel and the full menu path of the action,
+      and the given targets are checked. Without 'target_uuids', the action
+      applies to the selection, which may include groups.
+    - 'load_file': the file must be given by an absolute path, and RAW images
+      need their import parameters.
+
+    Args:
+        mainwindow: DataLab main window.
+        name: Tool name.
+        arguments: Tool arguments, matching the schema of the tool.
+
+    Returns:
+        A copy of ``arguments`` with the resolved targets, or ``arguments``.
+
+    Raises:
+        ValueError: The call is not valid on the workspace (e.g. unknown target,
+         plugin action or file).
+    """
+    if name == "apply_operation":
+        return freeze_operation_targets(mainwindow, arguments)
+    if name == "trigger_plugin_action":
+        arguments = dict(arguments)
+        panel_widget, path, _qaction = _find_plugin_action(
+            mainwindow,
+            arguments["action"],
+            arguments.get("panel"),
+            arguments.get("plugin"),
+        )
+        arguments["panel"] = panel_widget.PANEL_STR_ID
+        arguments["action"] = "/".join(path)
+        _check_uuids(panel_widget, list(arguments.get("target_uuids") or []))
+    elif name == "load_file":
+        panel = arguments.get("panel") or mainwindow.current_panel_name()
+        _check_file_to_load(
+            _resolve_panel(mainwindow, panel),
+            arguments["filename"],
+            arguments.get("import_parameters"),
+        )
+    return arguments
+
+
+def _object_uuids(mainwindow: DLMainWindow) -> set[str]:
+    """Return the UUIDs of the signals and images of the workspace."""
+    panels = (mainwindow.signalpanel, mainwindow.imagepanel)
+    return {get_uuid(obj) for panel in panels for obj in panel.objmodel}
+
+
+def _created_objects(
+    mainwindow: DLMainWindow, uuids_before: set[str]
+) -> list[dict[str, Any]]:
+    """Return the signals and images whose UUID is not in ``uuids_before``."""
+    panels = (mainwindow.signalpanel, mainwindow.imagepanel)
+    return [
+        {"uuid": get_uuid(obj), "title": obj.title, "panel": panel.PANEL_STR_ID}
+        for panel in panels
+        for obj in panel.objmodel
+        if get_uuid(obj) not in uuids_before
+    ]
+
+
 def _choice_keys(item, param) -> list[Any] | None:
     """Return the valid keys of a choice item, or None for other items."""
     if not isinstance(item, gds.ChoiceItem):
@@ -638,18 +812,12 @@ def _apply_operation_non_interactive(
     elif parameters:
         raise ValueError(f"Operation {feature.name!r} takes no parameter.")
 
-    panels = (mainwindow.signalpanel, mainwindow.imagepanel)
-    uuids_before = {get_uuid(obj) for p in panels for obj in p.objmodel}
+    uuids_before = _object_uuids(mainwindow)
     results_before = {get_uuid(obj): _result_entries(obj) for obj in targets}
     args = [] if obj2 is None else [obj2]
     with computation_messages_collected() as messages:
         processor.run_feature(feature, *args, param=param, edit=False)
-    created = [
-        {"uuid": get_uuid(obj), "title": obj.title, "panel": p.PANEL_STR_ID}
-        for p in panels
-        for obj in p.objmodel
-        if get_uuid(obj) not in uuids_before
-    ]
+    created = _created_objects(mainwindow, uuids_before)
     new_results = []
     for obj in targets:
         before = results_before[get_uuid(obj)]
@@ -856,6 +1024,17 @@ def _wait_macro_finished(macro, console, console_before_len: int, timeout: float
     return output, timed_out["flag"]
 
 
+def _remote_control_running(mainwindow: DLMainWindow) -> bool:
+    """Return True if the remote control server used by macros is running."""
+    server = mainwindow.remote_server
+    return server.isRunning() and server.port is not None
+
+
+#: Time kept to return the output of a macro before the caller of the tool gives
+#: up waiting for it (seconds)
+_MACRO_RESULT_MARGIN = 5.0
+
+
 def _tool_create_and_run_macro(
     proxy: LocalProxy,
     mainwindow: DLMainWindow,
@@ -876,6 +1055,20 @@ def _tool_create_and_run_macro(
             # Echo source under ``_macro`` so the chat panel can offer
             # a "Save to Macros" button even when execution failed
             # (the user may want to fix it manually in the Macro panel).
+            "_macro": {"title": title, "code": code},
+        }
+    if autorun and "RemoteProxy" in code and not _remote_control_running(mainwindow):
+        return {
+            "title": title,
+            "ok": False,
+            "error": (
+                "The macro was not run: it drives DataLab through RemoteProxy, but "
+                "the remote control (RPC) server of DataLab is not running."
+            ),
+            "hint": (
+                "Ask the user to enable 'RPC server' in the General tab of the "
+                "DataLab settings, then to restart DataLab."
+            ),
             "_macro": {"title": title, "code": code},
         }
 
@@ -909,6 +1102,10 @@ def _tool_create_and_run_macro(
 
     console = macropanel.console
     before_len = len(console.toPlainText())
+    remaining = remaining_call_time()
+    limited = remaining is not None and remaining - _MACRO_RESULT_MARGIN < timeout
+    if limited:
+        timeout = max(remaining - _MACRO_RESULT_MARGIN, 1.0)
     macro.run()
     output, timed_out = _wait_macro_finished(macro, console, before_len, timeout)
 
@@ -924,7 +1121,13 @@ def _tool_create_and_run_macro(
             "console_output": trimmed,
         }
     )
-    if timed_out:
+    if timed_out and limited:
+        result["hint"] = (
+            f"Macro stopped after {timeout:g} s: not enough time was left for this "
+            "call, including its confirmation. Run it again, or split it into "
+            "shorter macros."
+        )
+    elif timed_out:
         result["hint"] = (
             "Macro did not finish within the timeout. Increase 'timeout' or "
             "simplify the macro."
@@ -935,6 +1138,11 @@ def _tool_create_and_run_macro(
             "fix the code and call create_and_run_macro again."
         )
     return result
+
+
+def macro_call_runs_code(arguments: dict[str, Any]) -> bool:
+    """Return True if a 'create_and_run_macro' call runs the macro."""
+    return arguments.get("autorun", True) is not False
 
 
 def _tool_get_macro_console_output(
@@ -1221,8 +1429,10 @@ def build_default_registry(expose_macro_tool: bool = True) -> ToolRegistry:
                 "path (as returned by 'list_plugin_actions'). Use this when "
                 "the user asks for a feature provided by a plugin (e.g. "
                 "'corrige le spectre avec le plugin ASNR'). The action runs "
-                "synchronously on the active panel; ensure a compatible "
-                "object is selected first if needed."
+                "synchronously on the panel hosting it, on the objects given "
+                "by 'target_uuids' (default: the current selection). Some "
+                "actions open dialogs that the user completes in DataLab. "
+                "Returns the objects created by the action."
             ),
             parameters={
                 "type": "object",
@@ -1245,11 +1455,21 @@ def build_default_registry(expose_macro_tool: bool = True) -> ToolRegistry:
                         ),
                     },
                     "panel": _PANEL_PARAM,
+                    "target_uuids": {
+                        "type": ["array", "null"],
+                        "items": {"type": "string"},
+                        "description": (
+                            "UUIDs of the objects to select before triggering "
+                            "the action (see 'list_objects'). Defaults to the "
+                            "current selection."
+                        ),
+                    },
                 },
                 "required": ["action"],
                 "additionalProperties": False,
             },
             handler=_tool_trigger_plugin_action,
+            open_world=True,
         )
     )
     reg.register(
@@ -1314,10 +1534,11 @@ def build_default_registry(expose_macro_tool: bool = True) -> ToolRegistry:
         Tool(
             name="load_file",
             description=(
-                "Load a signal or image file into DataLab. The file format is "
-                "auto-detected based on the filename extension. Headerless RAW "
-                "image files (*.raw) require 'import_parameters' describing their "
-                "binary layout; otherwise, the user is asked for them."
+                "Load a signal or image file into DataLab, given the absolute "
+                "path of the file on the computer running DataLab. The file "
+                "format is auto-detected based on the filename extension. "
+                "Headerless RAW image files (*.raw) require 'import_parameters' "
+                "describing their binary layout. Returns the loaded objects."
             ),
             parameters={
                 "type": "object",
@@ -1496,6 +1717,8 @@ def build_default_registry(expose_macro_tool: bool = True) -> ToolRegistry:
                     "additionalProperties": False,
                 },
                 handler=_tool_create_and_run_macro,
+                executes_code=macro_call_runs_code,
+                open_world=True,
             )
         )
     reg.register(

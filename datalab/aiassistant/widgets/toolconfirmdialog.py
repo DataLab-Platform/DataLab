@@ -59,14 +59,17 @@ class ToolConfirmDialog(QW.QDialog):
         layout.addWidget(header)
 
         if no_exec:
-            note = QW.QLabel(
-                "<b>"
-                + _(
+            if source is None:
+                note_text = _(
                     "This macro will not be executed: approving only offers it "
                     "for saving to the Macro panel."
                 )
-                + "</b>"
-            )
+            else:
+                note_text = _(
+                    "This macro will not be executed: approving adds it to the "
+                    "Macro panel."
+                )
+            note = QW.QLabel("<b>" + note_text + "</b>")
             note.setWordWrap(True)
             layout.addWidget(note)
 

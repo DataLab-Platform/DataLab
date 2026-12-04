@@ -42,6 +42,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from datalab import __version__
 from datalab.aiassistant.tools.builtin import json_safe
+from datalab.mcpserver.policy import published_tools
 
 if TYPE_CHECKING:
     from datalab.aiassistant.tools.registry import Tool, ToolResult
@@ -54,8 +55,11 @@ INSTRUCTIONS = (
     "processing). Call 'list_objects' to find the UUIDs of the objects, "
     "'list_available_operations' to find the operations and their parameters, "
     "then 'apply_operation' with explicit 'target_uuids'. Analyses store their "
-    "results on the objects: read them with 'get_results'. The user confirms the "
-    "actions modifying the workspace in DataLab."
+    "results on the objects: read them with 'get_results'. Give absolute paths "
+    "to 'load_file'. Use 'list_plugin_actions' and 'trigger_plugin_action' for "
+    "the features of plugins, and 'create_and_run_macro' (when available) for "
+    "complex multi-step scripts, after reading 'get_api_help'. The user confirms "
+    "the actions modifying the workspace in DataLab, and every macro run."
 )
 
 
@@ -77,7 +81,7 @@ def tool_definition(tool: Tool) -> types.Tool:
         description=tool.description,
         inputSchema=tool.parameters,
         annotations=types.ToolAnnotations(
-            readOnlyHint=tool.readonly, openWorldHint=False
+            readOnlyHint=tool.readonly, openWorldHint=tool.open_world
         ),
     )
 
@@ -131,7 +135,7 @@ def build_mcp_server(executor: McpToolExecutor) -> Server:
 
     @server.list_tools()
     async def list_tools() -> list[types.Tool]:
-        return [tool_definition(tool) for tool in registry.tools.values()]
+        return [tool_definition(tool) for tool in published_tools(registry)]
 
     # The tool registry validates the arguments, as for the AI Assistant panel
     @server.call_tool(validate_input=False)

@@ -173,6 +173,25 @@ def test_load_file_rejects_unknown_import_parameter() -> None:
     imagepanel.load_from_files.assert_not_called()
 
 
+def test_macro_driving_datalab_needs_the_rpc_server() -> None:
+    """A macro using RemoteProxy is not run without the remote control server."""
+    reg = build_default_registry()
+    server = Mock(port=None)
+    server.isRunning.return_value = False
+    mainwindow = SimpleNamespace(remote_server=server)
+    code = "from datalab.control.proxy import RemoteProxy\nproxy = RemoteProxy()"
+
+    res = reg.call(
+        "create_and_run_macro",
+        {"title": "Macro", "code": code},
+        proxy=Mock(),
+        mainwindow=mainwindow,
+    )
+
+    assert res.ok is True and res.data["ok"] is False
+    assert "RPC server" in res.data["hint"]
+
+
 def test_load_file_schema_describes_raw_import_parameters() -> None:
     """The ``load_file`` schema exposes RAW import parameter fields."""
     reg = build_default_registry()

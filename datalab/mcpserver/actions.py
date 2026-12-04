@@ -93,7 +93,8 @@ class McpConnectionDialog(QW.QDialog):
                 "use the tools of the AI Assistant on this DataLab session. It "
                 "listens on this computer only and needs the token below. Unless "
                 "you approve its calls automatically, you confirm every action "
-                "modifying the workspace, as in the AI Assistant panel."
+                "modifying the workspace, as in the AI Assistant panel. You always "
+                "confirm macro runs."
             ),
             self,
         )
@@ -166,12 +167,12 @@ class McpConnectionDialog(QW.QDialog):
         layout.addWidget(self._autostart_box)
 
         self._auto_approve_box = QW.QCheckBox(
-            _("Approve the calls automatically (no confirmation)"), self
+            _("Approve the calls automatically (except macro runs)"), self
         )
         self._auto_approve_box.setToolTip(
             _(
                 "Run the tool calls of external assistants without confirmation, "
-                "including those modifying the workspace"
+                "including those modifying the workspace, except macro runs"
             )
         )
         self._auto_approve_box.toggled.connect(Conf.mcp_auto_approve.set)

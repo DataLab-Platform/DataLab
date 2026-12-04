@@ -10,12 +10,12 @@ External assistants (MCP)
 DataLab includes a **Model Context Protocol (MCP)** server: an external
 assistant, e.g. GitHub Copilot in VS Code, can then use the tools of the
 :ref:`ai_assistant` on the open DataLab session to list the signals and images,
-inspect them, create synthetic data, run processing and analysis features and
-read their results.
+inspect them, create synthetic data, load files, run processing and analysis
+features, plugin actions and macros, and read their results.
 
 The assistant acts on the objects shown in DataLab: you see the results appear,
 and you confirm every action modifying the workspace, unless you approve the
-calls automatically (see :ref:`mcp_security`).
+calls automatically, and every macro run (see :ref:`mcp_security`).
 
 .. note::
 
@@ -140,11 +140,12 @@ configuration locations or fields; follow their documentation.
 Available tools
 ---------------
 
-The server publishes the tools of the AI Assistant that act on data:
-``list_objects``, ``get_current_panel``, ``get_object_info``,
-``list_available_operations``, ``get_api_help``, ``capture_view``,
-``create_synthetic_signal``, ``create_synthetic_image``, ``apply_operation`` and
-``get_results``.
+The server publishes the tools of the :ref:`ai_assistant`: ``list_objects``,
+``get_current_panel``, ``get_object_info``, ``list_available_operations``,
+``get_api_help``, ``capture_view``, ``create_synthetic_signal``,
+``create_synthetic_image``, ``load_file``, ``apply_operation``,
+``get_results``, ``list_plugin_actions``, ``trigger_plugin_action``,
+``create_and_run_macro`` and ``get_macro_console_output``.
 
 - ``list_available_operations`` describes the parameters of each processing
   feature: types, choices, bounds, units and default values.
@@ -154,9 +155,24 @@ The server publishes the tools of the AI Assistant that act on data:
   new objects, the analysis results with their units, and the errors and
   warnings of the computation.
 - ``get_results`` returns the analysis results stored in objects.
+- ``load_file`` loads a file given by its absolute path on the computer running
+  DataLab. Headerless RAW images need their import parameters: no dialog box
+  asks for them.
+- ``trigger_plugin_action`` runs an action of an installed plugin (see
+  ``list_plugin_actions``) on the objects given by their UUID
+  (``target_uuids``), or on the selected objects, and returns the new objects.
+  Some actions open dialog boxes: complete them in DataLab before the call
+  times out (5 minutes, including its confirmation).
+- ``create_and_run_macro`` runs a Python macro without adding it to the Macro
+  panel, and returns its console output. When the assistant only writes a
+  macro, without running it, the macro is added to the Macro panel. Macros
+  drive DataLab through its remote control server: keep the **RPC server**
+  option of the **General** settings enabled (default).
 
-For safety, the tools running Python code (macros), reading files or
-triggering plugin actions are not published.
+The macro tool is published while the **Allow AI to create and run macros**
+option of the **AI Assistant** settings is enabled, as for the AI Assistant
+panel. A change of this option applies to the next requests: reconnect the
+assistant to update its list of tools.
 
 .. _mcp_security:
 
@@ -184,15 +200,22 @@ Security
   dialog (or the **Approve external assistant calls automatically** option of
   the settings): the actions modifying the workspace then run directly, and
   remain visible in DataLab.
+- **Code execution**: macros and plugin actions run Python code with your
+  rights, beyond DataLab. You always confirm macro runs, even when the calls
+  are approved automatically: read the code shown by the dialog before running
+  it. To prevent assistants from running macros, disable **Allow AI to create
+  and run macros** in the **AI Assistant** settings.
 - **One call at a time**: calls are run one after the other on the DataLab
   session; a call which has not started yet is cancelled when the server stops.
+  While a call waits for a dialog box, e.g. the confirmation or a dialog box of
+  a plugin action, the other calls are refused.
 
 .. warning::
 
     The external assistant receives the information returned by the tools, e.g.
-    the titles, metadata and results of your objects or a capture of the view,
-    and may send it to the language model it uses. Use a model and a provider
-    suited to the confidentiality of your data.
+    the titles, metadata and results of your objects, a capture of the view or
+    the output of a macro, and may send it to the language model it uses. Use a
+    model and a provider suited to the confidentiality of your data.
 
 .. seealso::
 

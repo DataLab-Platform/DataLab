@@ -143,7 +143,8 @@ class DataLabOptions(SigimaXOptions):
             expected_type=bool,
             description=(
                 "If True, run the tool calls of external assistants (MCP) without "
-                "confirmation (read-only tools never need confirmation)."
+                "confirmation, except macro runs (read-only tools never need "
+                "confirmation)."
             ),
         )
         self.capsule_registry_address = TypedOptionField(
@@ -679,7 +680,10 @@ class DataLabOptions(SigimaXOptions):
             category="ai",
             default=True,
             expected_type=bool,
-            description="If True, expose the create-and-run-macro tool to the LLM.",
+            description=(
+                "If True, expose the create-and-run-macro tool to the AI assistant "
+                "and to external assistants (MCP)."
+            ),
         )
 
         # ===================================================================

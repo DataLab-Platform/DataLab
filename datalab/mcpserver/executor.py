@@ -6,9 +6,10 @@ Execution of the MCP tool calls on the Qt main thread.
 The MCP server runs in a thread of its own. Each tool call is run on the Qt main
 thread, one at a time, in the same steps as a call of the AI Assistant panel:
 argument validation, confirmation by the user when the tool modifies the
-workspace (unless the calls of external assistants are approved automatically),
-then execution through the shared tool registry, without any other
-dialog box.
+workspace (unless the calls of external assistants are approved automatically,
+except those running macros, always confirmed), then execution through the
+shared tool registry, without any other dialog box than those opened by plugin
+actions.
 """
 
 from __future__ import annotations
@@ -16,20 +17,23 @@ from __future__ import annotations
 import asyncio
 import concurrent.futures
 import threading
+import time
 from typing import TYPE_CHECKING, Any
 
-from datalab.aiassistant.tools.builtin import freeze_operation_targets
+from datalab.aiassistant.tools.builtin import resolve_call_arguments
 from datalab.aiassistant.tools.registry import (
     ERROR_CANCELLED,
     ERROR_INVALID,
     ERROR_REFUSED,
     ToolResult,
+    call_deadline,
     non_interactive,
 )
 from datalab.aiassistant.widgets.toolconfirmdialog import ToolConfirmDialog
 from datalab.config import Conf
 from datalab.control.proxy import LocalProxy
 from datalab.mcpserver import DEFAULT_CALL_TIMEOUT
+from datalab.mcpserver.policy import unpublished_reason
 from datalab.webapi.adapter import MainThreadExecutor
 
 if TYPE_CHECKING:
@@ -90,8 +94,9 @@ class McpToolExecutor:
         async with self._lock:
             if self._closed:
                 return _cancelled_result("The DataLab MCP server is stopping.")
+            deadline = time.monotonic() + self._timeout
             future = self._executor.submit(
-                lambda: self._run(name, arguments, client, cancel)
+                lambda: self._run(name, arguments, client, cancel, deadline)
             )
             with self._pending_lock:
                 self._pending.add(future)
@@ -129,6 +134,7 @@ class McpToolExecutor:
         arguments: dict[str, Any],
         client: str | None,
         cancel: threading.Event,
+        deadline: float,
     ) -> ToolResult:
         """Run a tool call (on the Qt main thread)."""
         if cancel.is_set():
@@ -144,18 +150,21 @@ class McpToolExecutor:
         failure = self._registry.check_arguments(name, arguments)
         if failure is not None:
             return failure
+        reason = unpublished_reason(name)
+        if reason is not None:
+            return ToolResult(ok=False, error=reason, error_kind=ERROR_REFUSED)
         tool = self._registry.get(name)
         self._busy = True
         try:
-            if name == "apply_operation":
-                try:
-                    arguments = freeze_operation_targets(self._mainwindow, arguments)
-                except ValueError as exc:
-                    return ToolResult(
-                        ok=False, error=str(exc), error_kind=ERROR_INVALID
-                    )
-            # Read-only tools never need confirmation for external assistants
-            if not Conf.mcp_auto_approve.get(False) and tool.needs_confirmation(True):
+            try:
+                arguments = resolve_call_arguments(self._mainwindow, name, arguments)
+            except ValueError as exc:
+                return ToolResult(ok=False, error=str(exc), error_kind=ERROR_INVALID)
+            # Read-only tools never need confirmation for external assistants, and
+            # calls running code always need it
+            if tool.runs_code(arguments) or (
+                not Conf.mcp_auto_approve.get(False) and tool.needs_confirmation(True)
+            ):
                 source = client or "MCP"
                 if not ToolConfirmDialog.confirm(
                     tool, arguments, self._mainwindow, source
@@ -167,7 +176,11 @@ class McpToolExecutor:
                     )
             if cancel.is_set():
                 return _cancelled_result("The call was cancelled by the client.")
-            with self._mainwindow.remote_request_context(), non_interactive():
+            with (
+                self._mainwindow.remote_request_context(),
+                non_interactive(),
+                call_deadline(deadline),
+            ):
                 return self._registry.call(
                     name, arguments, self._proxy, self._mainwindow
                 )
