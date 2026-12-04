@@ -1228,7 +1228,8 @@ def run_in_event_loop(func) -> Any:
         except BaseException as exc:  # pylint: disable=broad-exception-caught
             outcome["error"] = exc
         finally:
-            QW.QApplication.quit()
+            # Unlike quit(), exit() does not close the windows with Qt 6
+            QW.QApplication.exit(0)
 
     QC.QTimer.singleShot(0, target)
     QW.QApplication.instance().exec_()
@@ -1273,6 +1274,7 @@ def test_macros(confirmations: Confirmations) -> None:
                 MACRO_TOOL,
                 {"title": "Written", "code": "print(2)", "autorun": False},
             )
+            assert list(win.macropanel.get_macro_titles()) == [*titles, "Written"]
             confirmations.answer = True
             ran = run_in_event_loop(
                 lambda: call_tool(
@@ -1282,7 +1284,6 @@ def test_macros(confirmations: Confirmations) -> None:
         assert error_text(refused).startswith("refused:")
         assert not added.isError, added.content[0].text
         assert "_macro" not in added.structuredContent
-        assert list(win.macropanel.get_macro_titles()) == [*titles, "Written"]
         assert not ran.isError, ran.content[0].text
         assert ran.structuredContent["ok"], ran.structuredContent
         assert "42" in ran.structuredContent["console_output"]
