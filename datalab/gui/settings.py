@@ -148,6 +148,15 @@ class IOSettings(gds.DataSet):
             "title of the signal/image object."
         ),
     )
+    group_multi_image_files = gds.BoolItem(
+        "",
+        _("Group the images of multi-image files"),
+        help=_(
+            "If enabled, the images read from a multi-image file (e.g. the slices "
+            "of a NIfTI volume or the pages of a TIFF stack) are added to a new "
+            "group named after the file."
+        ),
+    )
     _g0 = gds.EndGroup("")
 
 

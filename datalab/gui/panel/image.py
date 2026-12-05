@@ -805,16 +805,20 @@ class ImagePanel(BaseDataPanel[ImageObj, ImageROI, roieditor.ImageROIEditor]):
         """Return True if the objects read from a file are grouped by default.
 
         The images read from a multi-image file (e.g. the slices of a NIfTI volume)
-        are grouped under the file name, when more than one image is read.
+        are grouped under the file name, when more than one image is read, unless
+        the ``group_multi_image_files`` option is disabled.
 
         Args:
             filename: File name.
 
         Returns:
-            True for files holding several images. Files whose format must decode
-            them to count their images (e.g. formats read with imageio) are
-            assumed to hold several images, to avoid reading them twice.
+            True for files holding several images, if the option is enabled. Files
+            whose format must decode them to count their images (e.g. formats read
+            with imageio) are assumed to hold several images, to avoid reading them
+            twice.
         """
+        if not Conf.group_multi_image_files.get():
+            return False
         try:
             fmt = ImageIORegistry.get_format(filename, IOAction.LOAD)
         except NotImplementedError:

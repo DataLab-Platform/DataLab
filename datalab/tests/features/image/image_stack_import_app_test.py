@@ -13,6 +13,7 @@ from sigima.client import utils as rpc_utils
 from sigima.io import ImageStackImportParam
 from sigima.objects import create_image
 
+from datalab.config import Conf
 from datalab.control.proxy import LocalProxy
 from datalab.objectmodel import get_uuid
 from datalab.tests import datalab_test_app_context
@@ -127,6 +128,22 @@ def test_tiff_stack_selection_groups_and_replays(tmp_path) -> None:
         edit.assert_not_called()
         titles = [panel.objmodel[uuid].title for uuid in action.output_uuids]
         assert titles == [obj.title for obj in objects]
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_group_multi_image_files_option(tmp_path, enabled: bool) -> None:
+    """The grouping of multi-image files follows the I/O setting by default."""
+    stack = save_tiff(tmp_path / "stack.tif", 3)
+
+    with datalab_test_app_context() as win:
+        panel = win.imagepanel
+        with Conf.group_multi_image_files.context(enabled):
+            objects = panel.load_from_files([stack])
+            assert len(objects) == 3
+            assert ("stack.tif" in group_titles(panel)) is enabled
+            panel.remove_all_objects()
+            panel.load_from_files([stack], create_group=True)
+            assert "stack.tif" in group_titles(panel)
 
 
 @requires_nibabel

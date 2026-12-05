@@ -4031,6 +4031,12 @@ msgstr "Nom du fichier HDF5 dans le titre"
 msgid "If enabled, the name of the HDF5 file will be used as a suffix in the title of the signal/image object."
 msgstr "Si activé, le nom du fichier HDF5 sera utilisé comme suffixe dans le titre de l'objet signal/image."
 
+msgid "Group the images of multi-image files"
+msgstr "Grouper les images des fichiers multi-images"
+
+msgid "If enabled, the images read from a multi-image file (e.g. the slices of a NIfTI volume or the pages of a TIFF stack) are added to a new group named after the file."
+msgstr "Si activé, les images lues dans un fichier multi-images (par exemple les coupes d'un volume NIfTI ou les pages d'une pile TIFF) sont ajoutées à un nouveau groupe portant le nom du fichier."
+
 msgid "Settings for computations"
 msgstr "Réglages des calculs"
 
