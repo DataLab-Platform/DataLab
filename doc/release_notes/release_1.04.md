@@ -6,9 +6,17 @@
 
 * **DataLab-Platform**:
   * Sigima ≥ 1.4.2 is required to preserve fractional values when normalizing integer images.
+* **Third-party**:
+  * PyQt5 ≥ 5.15.10 is required for GUI and standalone builds: earlier releases crash when starting DataLab with Python 3.14 on Linux.
+  * opencv-python-headless ≥ 4.10.0.84 is required for its wheels to support NumPy 2; earlier wheels fail to import with NumPy 2.
+  * pip ≥ 22.2 is required with Python < 3.12, ≥ 23.1.2 with Python 3.12–3.13, and ≥ 25.2 with Python ≥ 3.14.
+  * psutil ≥ 5.9.0 provides prebuilt wheels for CPython 3.10 on Linux and Windows x86-64, avoiding source builds on these platforms.
+  * Pydantic ≥ 2.0.2 is required by FastAPI ≥ 0.110.0, which excludes versions 2.0.0 and 2.0.1.
+  * Setuptools ≥ 77.0.3 is required to build the package with its PEP 639 license metadata (fixes [Issue #600](https://github.com/DataLab-Platform/DataLab/issues/600)).
 
 ### 🛠️ Bug Fixes since version 1.4.1 ###
 
+* **Web API**: the server now starts with the declared FastAPI minimum (0.110.0), instead of failing with "Status code 204 must not have a response body" (fixes [Issue #600](https://github.com/DataLab-Platform/DataLab/issues/600)).
 * **Long macros on Windows**: macros larger than the Windows command-line limit now run in both the Python and standalone versions. Python errors in a macro point to its title and the line in the editor (fixes [Issue #588](https://github.com/DataLab-Platform/DataLab/issues/588)).
 * **Image normalization (⚠️ results change)**: Normalizing an integer image by its maximum or amplitude no longer discards fractional pixel values. The result is now a floating-point image; normalization by a zero maximum or a zero sum is refused explicitly instead of producing non-finite values. Previously recorded image normalization calls are refused at replay, while existing stored images are unchanged (fixes [Sigima Issue #148](https://github.com/DataLab-Platform/Sigima/issues/148) and [Sigima Issue #150](https://github.com/DataLab-Platform/Sigima/issues/150)).
 * **2D peak detection (⚠️ results change)**: with Sigima 1.4.2 or later, **Analysis > 2D peak detection** no longer reduces several distinct peaks to one when they are close to each other, which could prevent the creation of regions of interest, and keeps the strongest of two peaks closer than the neighborhood size instead of the first one of the image rows, e.g. the main peak instead of a weak satellite. Previously recorded calls of this analysis are refused at replay (fixes [Sigima Issue #141](https://github.com/DataLab-Platform/Sigima/issues/141)).
