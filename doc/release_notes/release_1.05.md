@@ -7,7 +7,7 @@
 * **DataLab-Platform**:
   * Sigima ≥ 1.5.0 is required: it reads NIfTI images.
 * **Third-party**:
-  * NiBabel ≥ 5.3 is an optional dependency, installed with the new `nifti` extra (`pip install datalab-platform[nifti]`) and included in the standalone version: it is required to open NIfTI images.
+  * NiBabel ≥ 5.3 is an optional dependency, installed with the new `neuroimaging` extra (`pip install datalab-platform[neuroimaging]`) and included in the standalone version: it is required to open NIfTI images.
 
 ### ✨ New Features ###
 

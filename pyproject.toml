@@ -78,7 +78,7 @@ datalab-plugin = "datalab.plugins.generator:main"
 [project.optional-dependencies]
 qt = ["PyQt5 >= 5.15.10"]
 opencv = ["opencv-python-headless >= 4.10.0.84"]
-nifti = ["nibabel >= 5.3"]
+neuroimaging = ["nibabel >= 5.3"]
 exe = [
     # This section is used to build the standalone executable with PyInstaller for the
     # official stand-alone releases of DataLab.

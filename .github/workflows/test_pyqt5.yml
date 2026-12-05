@@ -48,7 +48,7 @@ jobs:
       uses: ./.github/actions/install-dependencies
       with:
         qt-binding: PyQt5
-        extras: nifti
+        extras: neuroimaging
         packages: ruff pytest httpx pyyaml
     - name: Lint with Ruff
       run: ruff check --output-format=github datalab

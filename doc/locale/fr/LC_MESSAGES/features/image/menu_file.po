@@ -178,8 +178,8 @@ msgstr "Fichiers NIfTI [#nifti]_"
 msgid ".nii, .nii.gz"
 msgstr ""
 
-msgid "Requires the optional NiBabel package: install the ``nifti`` extra of DataLab (``pip install datalab-platform[nifti]``)."
-msgstr "Nécessite le paquet optionnel NiBabel : installez la dépendance optionnelle ``nifti`` de DataLab (``pip install datalab-platform[nifti]``)."
+msgid "Requires the optional NiBabel package: install the ``neuroimaging`` extra of DataLab (``pip install datalab-platform[neuroimaging]``)."
+msgstr "Nécessite le paquet optionnel NiBabel : installez la dépendance optionnelle ``neuroimaging`` de DataLab (``pip install datalab-platform[neuroimaging]``)."
 
 msgid "Thales Pixium FXD files, and the writing of Dürr NDT XYZ files, are supported by the built-in image formats plugin (``datalab_imageformats``)."
 msgstr "Les fichiers Thales Pixium FXD, ainsi que l'écriture des fichiers Dürr NDT XYZ, sont pris en charge par le plugin intégré de formats d'image (``datalab_imageformats``)."

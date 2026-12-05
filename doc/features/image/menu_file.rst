@@ -85,8 +85,8 @@ Create a new image from the following supported filetypes:
     * - NIfTI files [#nifti]_
       - .nii, .nii.gz
 
-.. [#nifti] Requires the optional NiBabel package: install the ``nifti`` extra of
-   DataLab (``pip install datalab-platform[nifti]``).
+.. [#nifti] Requires the optional NiBabel package: install the ``neuroimaging`` extra of
+   DataLab (``pip install datalab-platform[neuroimaging]``).
 .. note::
 
     Thales Pixium FXD files, and the writing of Dürr NDT XYZ files, are supported

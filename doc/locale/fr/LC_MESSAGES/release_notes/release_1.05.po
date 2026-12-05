@@ -29,8 +29,8 @@ msgstr "Sigima ≥ 1.5.0 est requis : il lit les images NIfTI."
 msgid "**Third-party**:"
 msgstr "**Bibliothèques tierces** :"
 
-msgid "NiBabel ≥ 5.3 is an optional dependency, installed with the new `nifti` extra (`pip install datalab-platform[nifti]`) and included in the standalone version: it is required to open NIfTI images."
-msgstr "NiBabel ≥ 5.3 est une dépendance optionnelle, installée avec la nouvelle dépendance optionnelle `nifti` (`pip install datalab-platform[nifti]`) et incluse dans la version autonome : elle est nécessaire pour ouvrir les images NIfTI."
+msgid "NiBabel ≥ 5.3 is an optional dependency, installed with the new `neuroimaging` extra (`pip install datalab-platform[neuroimaging]`) and included in the standalone version: it is required to open NIfTI images."
+msgstr "NiBabel ≥ 5.3 est une dépendance optionnelle, installée avec la nouvelle dépendance optionnelle `neuroimaging` (`pip install datalab-platform[neuroimaging]`) et incluse dans la version autonome : elle est nécessaire pour ouvrir les images NIfTI."
 
 msgid "✨ New Features"
 msgstr "✨ Nouvelles fonctionnalités"
