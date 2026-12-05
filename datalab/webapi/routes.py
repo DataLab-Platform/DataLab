@@ -262,6 +262,7 @@ async def get_object_metadata(
 @router.delete(
     "/objects/{name}",
     status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
     responses={
         401: {"model": ErrorResponse},
         404: {"model": ErrorResponse},
