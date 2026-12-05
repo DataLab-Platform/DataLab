@@ -542,24 +542,53 @@ def test_refusal_and_errors(confirmations: Confirmations) -> None:
         assert len(win.signalpanel.objmodel) == 1
 
 
-@pytest.mark.usefixtures("confirmations")
-def test_invalid_operation_parameters() -> None:
-    """Unknown or invalid parameters are refused before running."""
+def test_invalid_operation_parameters(confirmations: Confirmations) -> None:
+    """Unknown operations and invalid parameters are refused before confirmation."""
     with datalab_test_app_context(console=False) as win:
         x = np.linspace(0, 1, 100)
         uuid = add_signal(win, "Signal", x, np.sin(x))
         with running_server(win) as controller:
-            unknown, invalid = call_tools(
+            unknown, invalid, operation = call_tools(
                 controller,
                 ("apply_operation", {"name": "fwhm", "parameters": {"wrong": 1}}),
                 (
                     "apply_operation",
                     {"name": "fwhm", "parameters": {"method": "nope"}},
                 ),
+                ("apply_operation", {"name": "rise_time"}),
             )
         assert "Unknown parameter 'wrong'" in error_text(unknown)
         assert "Invalid value 'nope'" in error_text(invalid)
+        assert "Unknown operation 'rise_time'" in error_text(operation)
+        for result in (unknown, invalid, operation):
+            assert error_text(result).startswith("invalid:")
+        assert not confirmations.calls
         assert not win.signalpanel.objmodel[uuid].metadata.get("Geometry_fwhm_dict")
+
+
+@pytest.mark.usefixtures("confirmations")
+def test_tuple_choice_from_json_list() -> None:
+    """A JSON list designates the choice whose value is the tuple of its items."""
+    with datalab_test_app_context(console=False) as win:
+        x = np.linspace(0.0, 100.0, 2001)
+        uuid = add_signal(win, "Step", x, np.clip((x - 40.0) / 10.0, 0.0, 1.0), "ns")
+        with running_server(win) as controller:
+            applied, read = call_tools(
+                controller,
+                (
+                    "apply_operation",
+                    {
+                        "name": "extract_pulse_features",
+                        "parameters": {"reference_levels": [20, 80]},
+                    },
+                ),
+                ("get_results", {"uuids": [uuid]}),
+            )
+        assert not applied.isError, applied.content[0].text
+        assert applied.structuredContent["parameters"]["reference_levels"] == [20, 80]
+        (obj,) = read.structuredContent["objects"]
+        (entry,) = obj["results"]
+        assert entry["rows"][0]["rise_time"] == pytest.approx(6.0, abs=0.1)
 
 
 @pytest.mark.usefixtures("confirmations")

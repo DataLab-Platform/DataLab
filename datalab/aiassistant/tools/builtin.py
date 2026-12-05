@@ -47,7 +47,10 @@ from datalab.aiassistant.tools.registry import (
 )
 from datalab.gui.actionhandler import ActionCategory
 from datalab.gui.panel.image import is_raw_image_file
-from datalab.gui.processor.base import computation_messages_collected
+from datalab.gui.processor.base import (
+    FeatureNotFoundError,
+    computation_messages_collected,
+)
 from datalab.objectmodel import get_uuid
 
 if TYPE_CHECKING:
@@ -576,13 +579,9 @@ def _tool_apply_operation(
 
     processor = panel_widget.processor
     feature = processor.get_feature(name)
+    _check_operand(feature, name, operand_uuid)
     obj2 = None
     if operand_uuid is not None:
-        if feature.pattern != "2_to_1":
-            raise ValueError(
-                f"'operand_uuid' only applies to operations of pattern 2_to_1, "
-                f"not to {name!r} (pattern {feature.pattern})."
-            )
         obj2 = panel_widget.objmodel[operand_uuid]
     if is_non_interactive():
         return _apply_operation_non_interactive(
@@ -611,6 +610,59 @@ def _check_uuids(panel_widget, uuids: list[str]) -> None:
             f"No object with UUID {', '.join(missing)} in the "
             f"{panel_widget.PANEL_STR_ID} panel (see 'list_objects')."
         )
+
+
+def _check_operand(feature, name: str, operand_uuid: str | None) -> None:
+    """Raise ValueError if an operand is given to an operation taking none."""
+    if operand_uuid is not None and feature.pattern != "2_to_1":
+        raise ValueError(
+            f"'operand_uuid' only applies to operations of pattern 2_to_1, "
+            f"not to {name!r} (pattern {feature.pattern})."
+        )
+
+
+def _check_runs_without_dialog(feature, has_operand: bool) -> None:
+    """Raise ValueError if the operation cannot run without any dialog box."""
+    if feature.pattern == "1_to_n":
+        raise ValueError(
+            f"Operation {feature.name!r} (pattern 1_to_n) needs interactive "
+            "settings: it is not available to external assistants."
+        )
+    if feature.pattern == "2_to_1" and not has_operand:
+        raise ValueError(
+            f"Operation {feature.name!r} (pattern 2_to_1) needs a second operand: "
+            "pass its UUID as 'operand_uuid'."
+        )
+
+
+def _check_operation_call(mainwindow: DLMainWindow, arguments: dict[str, Any]) -> None:
+    """Check the operation of an 'apply_operation' call and its parameter values.
+
+    Raises:
+        ValueError: Unknown operation, operation needing a dialog box or an
+         operand, or invalid parameter.
+    """
+    panel = arguments.get("panel") or mainwindow.current_panel_name()
+    if panel not in ("signal", "image"):
+        return  # Reported by the call itself
+    panel_widget = _resolve_panel(mainwindow, panel)
+    name = arguments["name"]
+    try:
+        feature = panel_widget.processor.get_feature(name)
+    except FeatureNotFoundError as exc:
+        raise ValueError(
+            f"Unknown operation {name!r} in the {panel_widget.PANEL_STR_ID} panel: "
+            "call 'list_available_operations' to find the operation names."
+        ) from exc
+    operand_uuid = arguments.get("operand_uuid")
+    _check_operand(feature, name, operand_uuid)
+    _check_runs_without_dialog(feature, operand_uuid is not None)
+    parameters = arguments.get("parameters")
+    if feature.paramclass is not None:
+        if parameters:
+            _set_param_values(feature.paramclass(), parameters)
+    elif parameters:
+        raise ValueError(f"Operation {name!r} takes no parameter.")
 
 
 def freeze_operation_targets(
@@ -661,7 +713,9 @@ def resolve_call_arguments(
     them, the confirmation shows the targets, and changing the selection
     meanwhile does not change them.
 
-    - 'apply_operation': see :func:`freeze_operation_targets`.
+    - 'apply_operation': see :func:`freeze_operation_targets`. The operation
+      must exist and run without any dialog box, and its parameter values must
+      be valid.
     - 'trigger_plugin_action': the panel and the full menu path of the action,
       and the given targets are checked. Without 'target_uuids', the action
       applies to the selection, which may include groups.
@@ -678,10 +732,12 @@ def resolve_call_arguments(
 
     Raises:
         ValueError: The call is not valid on the workspace (e.g. unknown target,
-         plugin action or file).
+         operation, parameter value, plugin action or file).
     """
     if name == "apply_operation":
-        return freeze_operation_targets(mainwindow, arguments)
+        arguments = freeze_operation_targets(mainwindow, arguments)
+        _check_operation_call(mainwindow, arguments)
+        return arguments
     if name == "trigger_plugin_action":
         arguments = dict(arguments)
         panel_widget, path, _qaction = _find_plugin_action(
@@ -758,6 +814,11 @@ def _set_param_values(param, values: dict[str, Any]) -> None:
         ):
             value = int(value)
         keys = _choice_keys(item, param)
+        if keys is not None and isinstance(value, list):
+            # JSON has no tuple: a list designates the tuple choice of same items
+            value = next(
+                (k for k in keys if isinstance(k, tuple) and list(k) == value), value
+            )
         try:
             setattr(param, key, value)
             stored = item.get_value(param)
@@ -793,16 +854,7 @@ def _apply_operation_non_interactive(
             "No target object: pass 'target_uuids' (see 'list_objects') "
             "or select objects in DataLab."
         )
-    if feature.pattern == "1_to_n":
-        raise ValueError(
-            f"Operation {feature.name!r} (pattern 1_to_n) needs interactive "
-            "settings: it is not available to external assistants."
-        )
-    if feature.pattern == "2_to_1" and obj2 is None:
-        raise ValueError(
-            f"Operation {feature.name!r} (pattern 2_to_1) needs a second operand: "
-            "pass its UUID as 'operand_uuid'."
-        )
+    _check_runs_without_dialog(feature, obj2 is not None)
     param = None
     if feature.paramclass is not None:
         _edit, param = processor.init_param(
