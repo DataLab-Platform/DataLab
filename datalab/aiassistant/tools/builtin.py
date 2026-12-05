@@ -19,9 +19,16 @@ from __future__ import annotations
 
 import ast
 import base64
+import contextlib
 import inspect
+import os.path as osp
+import sys
+import traceback
+from collections.abc import Iterator
+from enum import Enum
 from typing import TYPE_CHECKING, Any
 
+import guidata.dataset as gds
 import numpy as np
 from qtpy import QtCore as QC
 from qtpy import QtGui as QG
@@ -29,9 +36,21 @@ from qtpy import QtWidgets as QW
 from sigima.io import RawImageImportParam
 from sigima.io.image.raw import RAW_DTYPES
 
+from datalab.adapters_metadata import GeometryAdapter, TableAdapter
 from datalab.aiassistant.providers.base import ChatMessage
-from datalab.aiassistant.tools.registry import Tool, ToolRegistry, ToolResult
+from datalab.aiassistant.tools.registry import (
+    Tool,
+    ToolRegistry,
+    ToolResult,
+    is_non_interactive,
+    remaining_call_time,
+)
 from datalab.gui.actionhandler import ActionCategory
+from datalab.gui.panel.image import is_raw_image_file
+from datalab.gui.processor.base import (
+    FeatureNotFoundError,
+    computation_messages_collected,
+)
 from datalab.objectmodel import get_uuid
 
 if TYPE_CHECKING:
@@ -146,14 +165,25 @@ def _tool_list_available_operations(
             try:
                 instance = feature.paramclass()
                 for item in instance.get_items():
-                    param_fields.append(
-                        {
-                            "name": item.get_name(),
-                            "type": type(item).__name__,
-                            "label": item.get_prop_value("display", instance, "label"),
-                            "default": item.get_value(instance),
-                        }
-                    )
+                    if isinstance(item, gds.ButtonItem):
+                        continue
+                    field_info = {
+                        "name": item.get_name(),
+                        "type": type(item).__name__,
+                        "label": item.get_prop_value("display", instance, "label"),
+                        "default": json_safe(item.get_value(instance)),
+                    }
+                    keys = _choice_keys(item, instance)
+                    if keys is not None:
+                        field_info["choices"] = json_safe(keys)
+                    for prop in ("min", "max"):
+                        limit = item.get_prop("data", prop, None)
+                        if limit is not None:
+                            field_info[prop] = json_safe(limit)
+                    unit = item.get_prop("display", "unit", "")
+                    if unit:
+                        field_info["unit"] = unit
+                    param_fields.append(field_info)
             except Exception:  # pylint: disable=broad-except
                 # Some param classes require positional args; skip introspection.
                 param_fields = [{"name": "?", "info": "introspection failed"}]
@@ -234,12 +264,17 @@ def _normalise(text: str) -> str:
     return (text or "").replace("&", "").replace("…", "").replace("...", "").strip()
 
 
-def _action_matches(path: list[str], query: str) -> bool:
+def _action_matches(path: list[str], query: str, exact: bool = False) -> bool:
     """Match a plugin action path against a user-provided query string.
 
     Accepts either the full ``"Plugin/Submenu/Action"`` path or just the
     leaf action title. Matching is case-insensitive and tolerant of Qt
     mnemonics ('&') and trailing ellipses.
+
+    Args:
+        path: Menu path of the action.
+        query: Action title or menu path, possibly partial.
+        exact: If True, the query must be the full menu path or the action title.
     """
     norm_path = [_normalise(p).lower() for p in path]
     full = "/".join(norm_path)
@@ -248,6 +283,8 @@ def _action_matches(path: list[str], query: str) -> bool:
         return False
     if q in (full, norm_path[-1]):
         return True
+    if exact:
+        return False
     # Allow partial path match (e.g. "Correction/Corriger le spectre")
     q_parts = [p for p in q.split("/") if p]
     return all(part in full for part in q_parts) or q in norm_path[-1]
@@ -277,14 +314,26 @@ def _tool_list_plugin_actions(
     return {"plugin_actions": plugins_info}
 
 
-def _tool_trigger_plugin_action(
-    proxy: LocalProxy,
+def _find_plugin_action(
     mainwindow: DLMainWindow,
     action: str,
     panel: str | None = None,
     plugin: str | None = None,
-) -> dict[str, Any]:
-    """Trigger a plugin menu action by name or full menu path."""
+) -> tuple[Any, list[str], QW.QAction]:
+    """Return the panel, the menu path and the plugin action matching ``action``.
+
+    Exact matches (full menu path or action title) take precedence over partial
+    matches.
+
+    Args:
+        mainwindow: DataLab main window.
+        action: Action title or menu path.
+        panel: Panel hosting the action, or None to search both panels.
+        plugin: Name of the plugin providing the action, or None.
+
+    Raises:
+        ValueError: No action or several actions match.
+    """
     if panel is None:
         panels = [mainwindow.signalpanel, mainwindow.imagepanel]
     else:
@@ -300,6 +349,8 @@ def _tool_trigger_plugin_action(
                 continue
             if _action_matches(path, action):
                 candidates.append((panel_widget, path, qaction))
+    exact = [c for c in candidates if _action_matches(c[1], action, exact=True)]
+    candidates = exact or candidates
 
     if not candidates:
         raise ValueError(
@@ -313,22 +364,66 @@ def _tool_trigger_plugin_action(
             f"Ambiguous plugin action {action!r}, multiple matches: {paths}. "
             "Pass an exact 'menu_path' (and 'plugin'/'panel' if needed)."
         )
+    return candidates[0]
 
-    panel_widget, path, qaction = candidates[0]
+
+@contextlib.contextmanager
+def _slot_errors_captured() -> Iterator[list[BaseException]]:
+    """Capture the exceptions raised meanwhile by the slots of Qt signals.
+
+    Qt cannot propagate an exception raised by a slot to the code emitting the
+    signal (e.g. :meth:`QAction.trigger`): PyQt passes it to
+    :data:`sys.excepthook` instead, and aborts if that hook is the default one.
+
+    Yields:
+        The list of the exceptions captured while the context runs.
+    """
+    errors: list[BaseException] = []
+    previous = sys.excepthook
+
+    def excepthook(exc_type, exc_value, exc_traceback) -> None:
+        traceback.print_exception(exc_type, exc_value, exc_traceback)
+        errors.append(exc_value)
+
+    sys.excepthook = excepthook
+    try:
+        yield errors
+    finally:
+        sys.excepthook = previous
+
+
+def _tool_trigger_plugin_action(
+    proxy: LocalProxy,
+    mainwindow: DLMainWindow,
+    action: str,
+    panel: str | None = None,
+    plugin: str | None = None,
+    target_uuids: list[str] | None = None,
+) -> dict[str, Any]:
+    """Trigger a plugin menu action by name or full menu path."""
+    panel_widget, path, qaction = _find_plugin_action(mainwindow, action, panel, plugin)
     # Activate the panel hosting the action so that select-conditions and
     # the plugin's `signalpanel`/`imagepanel` accessors target the right one.
     proxy.set_current_panel(panel_widget.PANEL_STR_ID)
+    if target_uuids:
+        _check_uuids(panel_widget, target_uuids)
+        panel_widget.objview.select_objects(target_uuids)
+    menu_path = "/".join(path)
     if not qaction.isEnabled():
         raise ValueError(
-            f"Plugin action {'/'.join(path)!r} is currently disabled. "
-            "Make sure a compatible object is selected (use 'list_objects' "
-            "and 'select_objects' first)."
+            f"Plugin action {menu_path!r} is currently disabled: pass the UUIDs of "
+            "compatible objects as 'target_uuids' (see 'list_objects')."
         )
-    qaction.trigger()
+    uuids_before = _object_uuids(mainwindow)
+    with _slot_errors_captured() as errors:
+        qaction.trigger()
+    if errors:
+        raise errors[0]
     return {
         "panel": panel_widget.PANEL_STR_ID,
         "plugin": path[0],
-        "menu_path": "/".join(path),
+        "menu_path": menu_path,
+        "created_objects": _created_objects(mainwindow, uuids_before),
     }
 
 
@@ -405,6 +500,35 @@ def _tool_create_synthetic_image(
     return {"title": title, "shape": [h, w], "kind": kind}
 
 
+def _check_file_to_load(
+    panel_widget, filename: str, import_parameters: dict[str, Any] | None
+) -> None:
+    """Check that a file can be loaded without any dialog box.
+
+    Raises:
+        ValueError: The path is relative or the file does not exist, or the import
+         parameters of a RAW image are missing.
+    """
+    # A relative path would be resolved from the working directory of DataLab,
+    # not from the one of the caller
+    if not osp.isabs(filename):
+        raise ValueError(
+            f"{filename!r} is not an absolute path: give the absolute path of the "
+            "file on the computer running DataLab."
+        )
+    if not osp.isfile(filename):
+        raise ValueError(f"No such file: {filename!r}.")
+    if (
+        panel_widget.PANEL_STR_ID == "image"
+        and is_raw_image_file(filename)
+        and not import_parameters
+    ):
+        raise ValueError(
+            "Headerless RAW image files need 'import_parameters' describing their "
+            "binary layout (at least 'dtype', 'width' and 'height')."
+        )
+
+
 def _tool_load_file(
     proxy: LocalProxy,
     mainwindow: DLMainWindow,
@@ -413,6 +537,8 @@ def _tool_load_file(
     import_parameters: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     panel_widget = _resolve_panel(mainwindow, panel)
+    if is_non_interactive():
+        _check_file_to_load(panel_widget, filename, import_parameters)
     proxy.set_current_panel(panel_widget.PANEL_STR_ID)
     param = None
     if import_parameters:
@@ -438,32 +564,424 @@ def _tool_apply_operation(
     parameters: dict[str, Any] | None = None,
     panel: str | None = None,
     target_uuid: str | None = None,
+    target_uuids: list[str] | None = None,
+    operand_uuid: str | None = None,
 ) -> dict[str, Any]:
     if panel is not None:
         proxy.set_current_panel(panel)
-    if target_uuid is not None:
-        proxy.select_objects([target_uuid])
-
     panel_widget = _resolve_panel(mainwindow, proxy.get_current_panel())
+    uuids = list(target_uuids or [])
+    if target_uuid is not None and target_uuid not in uuids:
+        uuids.insert(0, target_uuid)
+    _check_uuids(panel_widget, uuids + ([operand_uuid] if operand_uuid else []))
+    if uuids:
+        panel_widget.objview.select_objects(uuids)
+
     processor = panel_widget.processor
     feature = processor.get_feature(name)
+    _check_operand(feature, name, operand_uuid)
+    obj2 = None
+    if operand_uuid is not None:
+        obj2 = panel_widget.objmodel[operand_uuid]
+    if is_non_interactive():
+        return _apply_operation_non_interactive(
+            mainwindow, panel_widget, feature, parameters, obj2
+        )
     param_obj = None
     if parameters and feature.paramclass is not None:
         param_obj = feature.paramclass()
-        for key, value in parameters.items():
-            try:
-                setattr(param_obj, key, value)
-            except Exception as exc:  # pylint: disable=broad-except
-                raise ValueError(
-                    f"Cannot set parameter {key!r} on "
-                    f"{feature.paramclass.__name__}: {exc}"
-                ) from exc
-    proxy.calc(feature.feature_id, param_obj)
+        _set_param_values(param_obj, parameters)
+    if obj2 is not None:
+        processor.run_feature(feature, obj2, param_obj)
+    else:
+        proxy.calc(feature.feature_id, param_obj)
     return {
         "operation": name,
         "feature_id": feature.feature_id,
         "panel": proxy.get_current_panel(),
     }
+
+
+def _check_uuids(panel_widget, uuids: list[str]) -> None:
+    """Raise ValueError if one of ``uuids`` is not an object of the panel."""
+    missing = [uuid for uuid in uuids if not panel_widget.objmodel.has_uuid(uuid)]
+    if missing:
+        raise ValueError(
+            f"No object with UUID {', '.join(missing)} in the "
+            f"{panel_widget.PANEL_STR_ID} panel (see 'list_objects')."
+        )
+
+
+def _check_operand(feature, name: str, operand_uuid: str | None) -> None:
+    """Raise ValueError if an operand is given to an operation taking none."""
+    if operand_uuid is not None and feature.pattern != "2_to_1":
+        raise ValueError(
+            f"'operand_uuid' only applies to operations of pattern 2_to_1, "
+            f"not to {name!r} (pattern {feature.pattern})."
+        )
+
+
+def _check_runs_without_dialog(feature, has_operand: bool) -> None:
+    """Raise ValueError if the operation cannot run without any dialog box."""
+    if feature.pattern == "1_to_n":
+        raise ValueError(
+            f"Operation {feature.name!r} (pattern 1_to_n) needs interactive "
+            "settings: it is not available to external assistants."
+        )
+    if feature.pattern == "2_to_1" and not has_operand:
+        raise ValueError(
+            f"Operation {feature.name!r} (pattern 2_to_1) needs a second operand: "
+            "pass its UUID as 'operand_uuid'."
+        )
+
+
+def _check_operation_call(mainwindow: DLMainWindow, arguments: dict[str, Any]) -> None:
+    """Check the operation of an 'apply_operation' call and its parameter values.
+
+    Raises:
+        ValueError: Unknown operation, operation needing a dialog box or an
+         operand, or invalid parameter.
+    """
+    panel = arguments.get("panel") or mainwindow.current_panel_name()
+    if panel not in ("signal", "image"):
+        return  # Reported by the call itself
+    panel_widget = _resolve_panel(mainwindow, panel)
+    name = arguments["name"]
+    try:
+        feature = panel_widget.processor.get_feature(name)
+    except FeatureNotFoundError as exc:
+        raise ValueError(
+            f"Unknown operation {name!r} in the {panel_widget.PANEL_STR_ID} panel: "
+            "call 'list_available_operations' to find the operation names."
+        ) from exc
+    operand_uuid = arguments.get("operand_uuid")
+    _check_operand(feature, name, operand_uuid)
+    _check_runs_without_dialog(feature, operand_uuid is not None)
+    parameters = arguments.get("parameters")
+    if feature.paramclass is not None:
+        if parameters:
+            _set_param_values(feature.paramclass(), parameters)
+    elif parameters:
+        raise ValueError(f"Operation {name!r} takes no parameter.")
+
+
+def freeze_operation_targets(
+    mainwindow: DLMainWindow, arguments: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the arguments of 'apply_operation' with explicit targets.
+
+    When the call gives no target, the targets are the objects selected when
+    the call is received: the confirmation shows them, and changing the
+    selection meanwhile does not change them.
+
+    Args:
+        mainwindow: DataLab main window.
+        arguments: Arguments of the 'apply_operation' call.
+
+    Returns:
+        A copy of ``arguments``, with the panel and the targets set.
+
+    Raises:
+        ValueError: A target or the operand is not an object of the panel.
+    """
+    arguments = dict(arguments)
+    panel = arguments.get("panel") or mainwindow.current_panel_name()
+    if panel not in ("signal", "image"):
+        return arguments
+    panel_widget = _resolve_panel(mainwindow, panel)
+    arguments["panel"] = panel_widget.PANEL_STR_ID
+    uuids = list(arguments.get("target_uuids") or [])
+    if arguments.get("target_uuid"):
+        uuids.append(arguments["target_uuid"])
+    if arguments.get("operand_uuid"):
+        uuids.append(arguments["operand_uuid"])
+    _check_uuids(panel_widget, uuids)
+    if not (arguments.get("target_uuid") or arguments.get("target_uuids")):
+        arguments["target_uuids"] = [
+            get_uuid(obj) for obj in panel_widget.objview.get_sel_objects(True)
+        ]
+    return arguments
+
+
+def resolve_call_arguments(
+    mainwindow: DLMainWindow, name: str, arguments: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the arguments of a tool call checked and resolved on the workspace.
+
+    Called before the confirmation of a call made without any dialog box (e.g. by
+    an external assistant): invalid calls are refused before the user confirms
+    them, the confirmation shows the targets, and changing the selection
+    meanwhile does not change them.
+
+    - 'apply_operation': see :func:`freeze_operation_targets`. The operation
+      must exist and run without any dialog box, and its parameter values must
+      be valid.
+    - 'trigger_plugin_action': the panel and the full menu path of the action,
+      and the given targets are checked. Without 'target_uuids', the action
+      applies to the selection, which may include groups.
+    - 'load_file': the file must be given by an absolute path, and RAW images
+      need their import parameters.
+
+    Args:
+        mainwindow: DataLab main window.
+        name: Tool name.
+        arguments: Tool arguments, matching the schema of the tool.
+
+    Returns:
+        A copy of ``arguments`` with the resolved targets, or ``arguments``.
+
+    Raises:
+        ValueError: The call is not valid on the workspace (e.g. unknown target,
+         operation, parameter value, plugin action or file).
+    """
+    if name == "apply_operation":
+        arguments = freeze_operation_targets(mainwindow, arguments)
+        _check_operation_call(mainwindow, arguments)
+        return arguments
+    if name == "trigger_plugin_action":
+        arguments = dict(arguments)
+        panel_widget, path, _qaction = _find_plugin_action(
+            mainwindow,
+            arguments["action"],
+            arguments.get("panel"),
+            arguments.get("plugin"),
+        )
+        arguments["panel"] = panel_widget.PANEL_STR_ID
+        arguments["action"] = "/".join(path)
+        _check_uuids(panel_widget, list(arguments.get("target_uuids") or []))
+    elif name == "load_file":
+        panel = arguments.get("panel") or mainwindow.current_panel_name()
+        _check_file_to_load(
+            _resolve_panel(mainwindow, panel),
+            arguments["filename"],
+            arguments.get("import_parameters"),
+        )
+    return arguments
+
+
+def _object_uuids(mainwindow: DLMainWindow) -> set[str]:
+    """Return the UUIDs of the signals and images of the workspace."""
+    panels = (mainwindow.signalpanel, mainwindow.imagepanel)
+    return {get_uuid(obj) for panel in panels for obj in panel.objmodel}
+
+
+def _created_objects(
+    mainwindow: DLMainWindow, uuids_before: set[str]
+) -> list[dict[str, Any]]:
+    """Return the signals and images whose UUID is not in ``uuids_before``."""
+    panels = (mainwindow.signalpanel, mainwindow.imagepanel)
+    return [
+        {"uuid": get_uuid(obj), "title": obj.title, "panel": panel.PANEL_STR_ID}
+        for panel in panels
+        for obj in panel.objmodel
+        if get_uuid(obj) not in uuids_before
+    ]
+
+
+def _choice_keys(item, param) -> list[Any] | None:
+    """Return the valid keys of a choice item, or None for other items."""
+    if not isinstance(item, gds.ChoiceItem):
+        return None
+    choices = item.get_prop_value("data", param, "choices", [])
+    return [choice[0] for choice in choices]
+
+
+def _set_param_values(param, values: dict[str, Any]) -> None:
+    """Set the parameter values given by a client, checking every value.
+
+    Args:
+        param: Parameter set to update.
+        values: Values keyed by item name.
+
+    Raises:
+        ValueError: Unknown item name or invalid value.
+    """
+    items = {item.get_name(): item for item in param.get_items()}
+    pclass = type(param).__name__
+    for key, value in values.items():
+        item = items.get(key)
+        if item is None:
+            valid = ", ".join(sorted(items)) or "<none>"
+            raise ValueError(
+                f"Unknown parameter {key!r} for {pclass} (valid parameters: {valid})."
+            )
+        if isinstance(item, gds.FloatItem) and isinstance(value, int):
+            value = float(value)
+        elif (
+            isinstance(item, gds.IntItem)
+            and isinstance(value, float)
+            and value.is_integer()
+        ):
+            value = int(value)
+        keys = _choice_keys(item, param)
+        if keys is not None and isinstance(value, list):
+            # JSON has no tuple: a list designates the tuple choice of same items
+            value = next(
+                (k for k in keys if isinstance(k, tuple) and list(k) == value), value
+            )
+        try:
+            setattr(param, key, value)
+            stored = item.get_value(param)
+            if keys is not None and stored not in keys:
+                raise ValueError(f"valid values: {keys}")
+            if keys is None and not isinstance(item, gds.BoolItem):
+                item.check_value(stored, raise_exception=True)
+            elif isinstance(item, gds.BoolItem) and not isinstance(stored, bool):
+                raise ValueError("expected a boolean")
+        except Exception as exc:  # pylint: disable=broad-except
+            raise ValueError(
+                f"Invalid value {value!r} for parameter {key!r} of {pclass}: {exc}"
+            ) from exc
+
+
+def _result_entries(obj) -> dict[str, int]:
+    """Return the identity of each result stored in the metadata of ``obj``."""
+    return {
+        key: id(value)
+        for key, value in obj.metadata.items()
+        if GeometryAdapter.match(key, value) or TableAdapter.match(key, value)
+    }
+
+
+def _apply_operation_non_interactive(
+    mainwindow: DLMainWindow, panel_widget, feature, parameters, obj2
+) -> dict[str, Any]:
+    """Run an operation without any dialog box (e.g. for the MCP server)."""
+    processor = panel_widget.processor
+    targets = panel_widget.objview.get_sel_objects(include_groups=True)
+    if not targets:
+        raise ValueError(
+            "No target object: pass 'target_uuids' (see 'list_objects') "
+            "or select objects in DataLab."
+        )
+    _check_runs_without_dialog(feature, obj2 is not None)
+    param = None
+    if feature.paramclass is not None:
+        _edit, param = processor.init_param(
+            None, feature.paramclass, feature.title, feature.comment
+        )
+        _set_param_values(param, parameters or {})
+    elif parameters:
+        raise ValueError(f"Operation {feature.name!r} takes no parameter.")
+
+    uuids_before = _object_uuids(mainwindow)
+    results_before = {get_uuid(obj): _result_entries(obj) for obj in targets}
+    args = [] if obj2 is None else [obj2]
+    with computation_messages_collected() as messages:
+        processor.run_feature(feature, *args, param=param, edit=False)
+    created = _created_objects(mainwindow, uuids_before)
+    new_results = []
+    for obj in targets:
+        before = results_before[get_uuid(obj)]
+        for key, ident in _result_entries(obj).items():
+            if before.get(key) != ident:
+                new_results.append({"uuid": get_uuid(obj), "result_key": key})
+    if messages.errors:
+        raise RuntimeError("\n".join(messages.errors))
+    output: dict[str, Any] = {
+        "operation": feature.name,
+        "feature_id": feature.feature_id,
+        "panel": panel_widget.PANEL_STR_ID,
+        "pattern": feature.pattern,
+        "targets": [{"uuid": get_uuid(obj), "title": obj.title} for obj in targets],
+        "created_objects": created,
+        "new_results": new_results,
+    }
+    if param is not None:
+        output["parameters"] = {
+            item.get_name(): json_safe(item.get_value(param))
+            for item in param.get_items()
+            if not isinstance(item, gds.ButtonItem)
+        }
+    if messages.warnings:
+        output["warnings"] = messages.warnings
+    if new_results:
+        output["note"] = "Read the new results with 'get_results'."
+    return output
+
+
+def json_safe(value: Any) -> Any:
+    """Convert ``value`` to a JSON-serializable value (non-finite floats → None)."""
+    if isinstance(value, np.ndarray):
+        return [json_safe(v) for v in value.tolist()]
+    if isinstance(value, np.generic):
+        value = value.item()
+    if isinstance(value, float):
+        return value if np.isfinite(value) else None
+    if isinstance(value, (str, int, bool)) or value is None:
+        return value
+    if isinstance(value, (list, tuple)):
+        return [json_safe(v) for v in value]
+    if isinstance(value, dict):
+        return {str(k): json_safe(v) for k, v in value.items()}
+    if isinstance(value, Enum):
+        return value.name
+    return str(value)
+
+
+# =============================================================================
+# Results tool
+# =============================================================================
+
+
+def _describe_results(obj) -> list[dict[str, Any]]:
+    """Return the analysis results stored in the metadata of ``obj``."""
+    units = {"x": obj.xunit or "", "y": obj.yunit or ""}
+    if hasattr(obj, "zunit"):
+        units["z"] = obj.zunit or ""
+    out = []
+    for kind, adapter_class in (("geometry", GeometryAdapter), ("table", TableAdapter)):
+        for adapter in adapter_class.iterate_from_obj(obj):
+            df = adapter.to_dataframe()
+            rows = []
+            for record in df.to_dict(orient="records"):
+                row = {str(k): json_safe(v) for k, v in record.items()}
+                if "roi_index" in row:
+                    index = row.pop("roi_index")
+                    row["roi"] = (
+                        None
+                        if index is None or index < 0 or obj.roi is None
+                        else obj.roi.get_single_roi_title(int(index))
+                    )
+                rows.append(row)
+            entry: dict[str, Any] = {
+                "result_key": adapter.metadata_key,
+                "kind": kind,
+                "title": adapter.title,
+                "function": adapter.func_name,
+                "rows": rows,
+                "object_units": units,
+            }
+            if kind == "geometry":
+                entry["shape"] = adapter.result.kind.value
+            out.append(entry)
+    return out
+
+
+def _tool_get_results(
+    proxy: LocalProxy,
+    mainwindow: DLMainWindow,
+    uuids: list[str] | None = None,
+    panel: str | None = None,
+) -> dict[str, Any]:
+    panel_widget = _resolve_panel(mainwindow, panel)
+    if uuids:
+        _check_uuids(panel_widget, uuids)
+        objs = [panel_widget.objmodel[uuid] for uuid in uuids]
+    else:
+        objs = panel_widget.objview.get_sel_objects(include_groups=True)
+    objects = []
+    for obj in objs:
+        results = _describe_results(obj)
+        objects.append(
+            {
+                "uuid": get_uuid(obj),
+                "title": obj.title,
+                "has_results": bool(results),
+                "results": results,
+            }
+        )
+    return {"panel": panel_widget.PANEL_STR_ID, "objects": objects}
 
 
 # =============================================================================
@@ -558,6 +1076,17 @@ def _wait_macro_finished(macro, console, console_before_len: int, timeout: float
     return output, timed_out["flag"]
 
 
+def _remote_control_running(mainwindow: DLMainWindow) -> bool:
+    """Return True if the remote control server used by macros is running."""
+    server = mainwindow.remote_server
+    return server.isRunning() and server.port is not None
+
+
+#: Time kept to return the output of a macro before the caller of the tool gives
+#: up waiting for it (seconds)
+_MACRO_RESULT_MARGIN = 5.0
+
+
 def _tool_create_and_run_macro(
     proxy: LocalProxy,
     mainwindow: DLMainWindow,
@@ -578,6 +1107,20 @@ def _tool_create_and_run_macro(
             # Echo source under ``_macro`` so the chat panel can offer
             # a "Save to Macros" button even when execution failed
             # (the user may want to fix it manually in the Macro panel).
+            "_macro": {"title": title, "code": code},
+        }
+    if autorun and "RemoteProxy" in code and not _remote_control_running(mainwindow):
+        return {
+            "title": title,
+            "ok": False,
+            "error": (
+                "The macro was not run: it drives DataLab through RemoteProxy, but "
+                "the remote control (RPC) server of DataLab is not running."
+            ),
+            "hint": (
+                "Ask the user to enable 'RPC server' in the General tab of the "
+                "DataLab settings, then to restart DataLab."
+            ),
             "_macro": {"title": title, "code": code},
         }
 
@@ -611,6 +1154,10 @@ def _tool_create_and_run_macro(
 
     console = macropanel.console
     before_len = len(console.toPlainText())
+    remaining = remaining_call_time()
+    limited = remaining is not None and remaining - _MACRO_RESULT_MARGIN < timeout
+    if limited:
+        timeout = max(remaining - _MACRO_RESULT_MARGIN, 1.0)
     macro.run()
     output, timed_out = _wait_macro_finished(macro, console, before_len, timeout)
 
@@ -626,7 +1173,13 @@ def _tool_create_and_run_macro(
             "console_output": trimmed,
         }
     )
-    if timed_out:
+    if timed_out and limited:
+        result["hint"] = (
+            f"Macro stopped after {timeout:g} s: not enough time was left for this "
+            "call, including its confirmation. Run it again, or split it into "
+            "shorter macros."
+        )
+    elif timed_out:
         result["hint"] = (
             "Macro did not finish within the timeout. Increase 'timeout' or "
             "simplify the macro."
@@ -637,6 +1190,11 @@ def _tool_create_and_run_macro(
             "fix the code and call create_and_run_macro again."
         )
     return result
+
+
+def macro_call_runs_code(arguments: dict[str, Any]) -> bool:
+    """Return True if a 'create_and_run_macro' call runs the macro."""
+    return arguments.get("autorun", True) is not False
 
 
 def _tool_get_macro_console_output(
@@ -790,7 +1348,12 @@ def _tool_capture_view(
             },
         ],
     )
-    return ToolResult(ok=True, data=summary, followup_messages=[followup])
+    return ToolResult(
+        ok=True,
+        data=summary,
+        followup_messages=[followup],
+        images=[("image/png", b64)],
+    )
 
 
 # =============================================================================
@@ -918,8 +1481,10 @@ def build_default_registry(expose_macro_tool: bool = True) -> ToolRegistry:
                 "path (as returned by 'list_plugin_actions'). Use this when "
                 "the user asks for a feature provided by a plugin (e.g. "
                 "'corrige le spectre avec le plugin ASNR'). The action runs "
-                "synchronously on the active panel; ensure a compatible "
-                "object is selected first if needed."
+                "synchronously on the panel hosting it, on the objects given "
+                "by 'target_uuids' (default: the current selection). Some "
+                "actions open dialogs that the user completes in DataLab. "
+                "Returns the objects created by the action."
             ),
             parameters={
                 "type": "object",
@@ -942,11 +1507,21 @@ def build_default_registry(expose_macro_tool: bool = True) -> ToolRegistry:
                         ),
                     },
                     "panel": _PANEL_PARAM,
+                    "target_uuids": {
+                        "type": ["array", "null"],
+                        "items": {"type": "string"},
+                        "description": (
+                            "UUIDs of the objects to select before triggering "
+                            "the action (see 'list_objects'). Defaults to the "
+                            "current selection."
+                        ),
+                    },
                 },
                 "required": ["action"],
                 "additionalProperties": False,
             },
             handler=_tool_trigger_plugin_action,
+            open_world=True,
         )
     )
     reg.register(
@@ -1011,10 +1586,11 @@ def build_default_registry(expose_macro_tool: bool = True) -> ToolRegistry:
         Tool(
             name="load_file",
             description=(
-                "Load a signal or image file into DataLab. The file format is "
-                "auto-detected based on the filename extension. Headerless RAW "
-                "image files (*.raw) require 'import_parameters' describing their "
-                "binary layout; otherwise, the user is asked for them."
+                "Load a signal or image file into DataLab, given the absolute "
+                "path of the file on the computer running DataLab. The file "
+                "format is auto-detected based on the filename extension. "
+                "Headerless RAW image files (*.raw) require 'import_parameters' "
+                "describing their binary layout. Returns the loaded objects."
             ),
             parameters={
                 "type": "object",
@@ -1090,11 +1666,53 @@ def build_default_registry(expose_macro_tool: bool = True) -> ToolRegistry:
                             "operation."
                         ),
                     },
+                    "target_uuids": {
+                        "type": ["array", "null"],
+                        "items": {"type": "string"},
+                        "description": (
+                            "UUIDs of the objects to process (see 'list_objects'). "
+                            "Defaults to the current selection."
+                        ),
+                    },
+                    "operand_uuid": {
+                        "type": ["string", "null"],
+                        "description": (
+                            "UUID of the second operand, for the operations of "
+                            "pattern 2_to_1 (e.g. 'difference')."
+                        ),
+                    },
                 },
                 "required": ["name"],
                 "additionalProperties": False,
             },
             handler=_tool_apply_operation,
+        )
+    )
+    reg.register(
+        Tool(
+            name="get_results",
+            description=(
+                "Return the analysis results (e.g. FWHM, centroid, statistics) "
+                "stored on objects, with their rows and the units of the object. "
+                "Analyses of pattern 1_to_0 run by 'apply_operation' store their "
+                "results this way."
+            ),
+            parameters={
+                "type": "object",
+                "properties": {
+                    "uuids": {
+                        "type": ["array", "null"],
+                        "items": {"type": "string"},
+                        "description": (
+                            "UUIDs of the objects. Defaults to the current selection."
+                        ),
+                    },
+                    "panel": _PANEL_PARAM,
+                },
+                "additionalProperties": False,
+            },
+            handler=_tool_get_results,
+            readonly=True,
         )
     )
     if expose_macro_tool:
@@ -1151,6 +1769,8 @@ def build_default_registry(expose_macro_tool: bool = True) -> ToolRegistry:
                     "additionalProperties": False,
                 },
                 handler=_tool_create_and_run_macro,
+                executes_code=macro_call_runs_code,
+                open_world=True,
             )
         )
     reg.register(

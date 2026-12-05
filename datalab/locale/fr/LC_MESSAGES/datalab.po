@@ -285,13 +285,13 @@ msgid "Allow AI to create and run macros (Python code)"
 msgstr "Autoriser l'IA à créer et exécuter des macros (code Python)"
 
 msgid ""
-"When enabled, the AI assistant may create and execute Python macros with full access to DataLab through the RemoteProxy API. Each macro execution still requires explicit user confirmation.\n"
+"When enabled, the AI assistant and the external assistants (MCP) may create and execute Python macros with full access to DataLab through the RemoteProxy API. Each macro execution still requires explicit user confirmation.\n"
 "\n"
-"Disable this option if you do not want the AI to be able to propose arbitrary code execution at all (the macro tool is then hidden from the model entirely)."
+"Disable this option if you do not want any AI to be able to propose arbitrary code execution at all (the macro tool is then hidden from the models entirely)."
 msgstr ""
-"Lorsque cette option est activée, l'assistant IA peut créer et exécuter des macros Python avec un accès complet à DataLab via l'API RemoteProxy. Chaque exécution de macro nécessite toujours une confirmation explicite de l'utilisateur.\n"
+"Lorsque cette option est activée, l'assistant IA et les assistants externes (MCP) peuvent créer et exécuter des macros Python avec un accès complet à DataLab via l'API RemoteProxy. Chaque exécution de macro nécessite toujours une confirmation explicite de l'utilisateur.\n"
 "\n"
-"Désactivez cette option si vous ne souhaitez pas que l'IA puisse proposer l'exécution de code arbitraire (l'outil de macro est alors entièrement masqué pour le modèle)."
+"Désactivez cette option si vous ne souhaitez pas qu'une IA puisse proposer l'exécution de code arbitraire (l'outil de macro est alors entièrement masqué pour les modèles)."
 
 msgid "AI Assistant — Confirm tool call"
 msgstr "Assistant IA — Confirmer l'appel d'outil"
@@ -301,6 +301,9 @@ msgstr "L'assistant IA demande à exécuter l'action suivante :"
 
 msgid "This macro will not be executed: approving only offers it for saving to the Macro panel."
 msgstr "Cette macro ne sera pas exécutée : l'approuver permet seulement de l'enregistrer dans le panneau de macros."
+
+msgid "This macro will not be executed: approving adds it to the Macro panel."
+msgstr "Cette macro ne sera pas exécutée : l'approuver l'ajoute au panneau de macros."
 
 msgid "Parameters:"
 msgstr "Paramètres :"
@@ -6043,3 +6046,121 @@ msgstr "Démarré le : "
 
 msgid "Finished at: "
 msgstr "Terminé le : "
+
+msgid "External assistant — Confirm tool call"
+msgstr "Assistant externe — Confirmer l'appel d'outil"
+
+msgid "An external assistant (%s) requests to run the following action:"
+msgstr "Un assistant externe (%s) demande à exécuter l'action suivante :"
+
+msgid "MCP server port"
+msgstr "Port du serveur MCP"
+
+msgid "Preferred port of the MCP server used by external assistants (e.g. VS Code Copilot).<br>If this port is busy, the next free port is used."
+msgstr "Port préféré du serveur MCP utilisé par les assistants externes (par exemple VS Code Copilot).<br>Si ce port est occupé, le port libre suivant est utilisé."
+
+msgid "Persistent MCP token"
+msgstr "Jeton MCP persistant"
+
+msgid "When enabled, the MCP server keeps the same token between sessions, <br>so that the configuration of external assistants does not change.<br>The token is stored in a dedicated file of your user profile.<br>When disabled (default), a new token is created at each start."
+msgstr "Si cette option est activée, le serveur MCP conserve le même jeton d'une session à l'autre, <br>afin que la configuration des assistants externes ne change pas.<br>Le jeton est enregistré dans un fichier dédié de votre profil utilisateur.<br>Si elle est désactivée (par défaut), un nouveau jeton est créé à chaque démarrage."
+
+msgid "Start the MCP server automatically"
+msgstr "Démarrer automatiquement le serveur MCP"
+
+msgid "Start the server for external assistants when DataLab opens. <br>Disabled by default."
+msgstr "Démarrer le serveur pour les assistants externes à l'ouverture de DataLab. <br>Désactivé par défaut."
+
+msgid "The MCP server needs the 'mcp' package: install it with 'pip install datalab-platform[mcp]'."
+msgstr "Le serveur MCP nécessite le paquet 'mcp' : installez-le avec 'pip install datalab-platform[mcp]'."
+
+msgid "Connect an external assistant"
+msgstr "Connecter un assistant externe"
+
+msgid "The MCP server lets an external assistant (e.g. VS Code Copilot) use the tools of the AI Assistant on this DataLab session. It listens on this computer only and needs the token below. Unless you approve its calls automatically, you confirm every action modifying the workspace, as in the AI Assistant panel. You always confirm macro runs."
+msgstr "Le serveur MCP permet à un assistant externe (par exemple VS Code Copilot) d'utiliser les outils de l'Assistant IA sur cette session de DataLab. Il n'écoute que sur cet ordinateur et nécessite le jeton ci-dessous. Sauf si vous approuvez automatiquement ses appels, vous confirmez chaque action modifiant l'espace de travail, comme dans le panneau Assistant IA. Vous confirmez toujours l'exécution des macros."
+
+msgid "Renew"
+msgstr "Renouveler"
+
+msgid "Replace the token: the assistants using the former token are refused"
+msgstr "Remplacer le jeton : les assistants utilisant l'ancien jeton sont refusés"
+
+msgid "Show token"
+msgstr "Afficher le jeton"
+
+msgid "Connection method:"
+msgstr "Méthode de connexion :"
+
+msgid "Stdio bridge (recommended)"
+msgstr "Pont stdio (recommandé)"
+
+msgid "HTTP with environment token"
+msgstr "HTTP avec un jeton d'environnement"
+
+msgid "VS Code: save this in .mcp.json at the workspace root, or use MCP: Add Server > Copilot Global for your user configuration."
+msgstr "VS Code : enregistrez cette configuration dans .mcp.json à la racine de l'espace de travail, ou utilisez MCP: Add Server > Copilot Global pour votre configuration utilisateur."
+
+msgid "Start the MCP server automatically when DataLab opens"
+msgstr "Démarrer automatiquement le serveur MCP à l'ouverture de DataLab"
+
+msgid "Copy configuration"
+msgstr "Copier la configuration"
+
+msgid "Copy to clipboard"
+msgstr "Copier dans le presse-papier"
+
+msgid "Status: running"
+msgstr "Statut : démarré"
+
+msgid "Stop server"
+msgstr "Arrêter le serveur"
+
+msgid "Status: not running"
+msgstr "Statut : arrêté"
+
+msgid "Start server"
+msgstr "Démarrer le serveur"
+
+msgid "The token is set by DATALAB_MCP_TOKEN and cannot be renewed here."
+msgstr "Le jeton est défini par DATALAB_MCP_TOKEN et ne peut pas être renouvelé ici."
+
+msgid "The bridge reads the connection file and follows token and port changes. Start DataLab on the same computer as the assistant."
+msgstr "Le pont lit le fichier de connexion et suit les changements de jeton et de port. Démarrez DataLab sur le même ordinateur que l'assistant."
+
+msgid "The datalab-mcp console command was not found next to the Python interpreter. Reinstall DataLab with its MCP extra."
+msgstr "La commande console datalab-mcp est introuvable à côté de l'interpréteur Python. Réinstallez DataLab avec sa dépendance optionnelle MCP."
+
+msgid "HTTP needs a stable token: set DATALAB_MCP_TOKEN for both DataLab and the assistant, or use the persistent token and set the same value in the assistant's environment."
+msgstr "HTTP nécessite un jeton stable : définissez DATALAB_MCP_TOKEN pour DataLab et pour l'assistant, ou utilisez le jeton persistant et définissez la même valeur dans l'environnement de l'assistant."
+
+#, python-format
+msgid "The server is using port %(actual)s instead of the preferred port %(preferred)s; its URL may change on restart."
+msgstr "Le serveur utilise le port %(actual)s au lieu du port préféré %(preferred)s ; son URL peut changer au redémarrage."
+
+msgid "Start the server to obtain its HTTP configuration."
+msgstr "Démarrez le serveur pour obtenir sa configuration HTTP."
+
+msgid "The connected assistants will be refused until they use the new token. Renew the token?"
+msgstr "Les assistants connectés seront refusés tant qu'ils n'utiliseront pas le nouveau jeton. Renouveler le jeton ?"
+
+msgid "Connect an external assistant (MCP)..."
+msgstr "Connecter un assistant externe (MCP)..."
+
+msgid "Let an external assistant (e.g. VS Code Copilot) use the tools of the AI Assistant on this session"
+msgstr "Permettre à un assistant externe (par exemple VS Code Copilot) d'utiliser les outils de l'Assistant IA sur cette session"
+
+msgid "Approve external assistant calls automatically"
+msgstr "Approuver automatiquement les appels des assistants externes"
+
+msgid "When enabled, the tool calls of external assistants (MCP) run without confirmation,<br>including those modifying the workspace, except macro runs, which you always confirm.<br>When disabled (default), you confirm each action modifying the workspace.<br>Read-only tools never need confirmation."
+msgstr "Si cette option est activée, les appels d'outils des assistants externes (MCP) s'exécutent sans confirmation,<br>y compris ceux modifiant l'espace de travail, sauf l'exécution des macros, que vous confirmez toujours.<br>Si elle est désactivée (par défaut), vous confirmez chaque action modifiant l'espace de travail.<br>Les outils en lecture seule ne nécessitent jamais de confirmation."
+
+msgid "Approve the calls automatically (except macro runs)"
+msgstr "Approuver automatiquement les appels (sauf l'exécution des macros)"
+
+msgid "Run the tool calls of external assistants without confirmation, including those modifying the workspace, except macro runs"
+msgstr "Exécuter les appels d'outils des assistants externes sans confirmation, y compris ceux modifiant l'espace de travail, sauf l'exécution des macros"
+
+msgid "MCP server…"
+msgstr "Serveur MCP…"

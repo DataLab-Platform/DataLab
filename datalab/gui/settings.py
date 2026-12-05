@@ -81,6 +81,46 @@ class MainSettings(gds.DataSet):
             "<br>Disable for stricter security if needed."
         ),
     )
+    mcp_port = gds.IntItem(
+        _("MCP server port"),
+        default=18090,
+        min=1024,
+        max=65535,
+        help=_(
+            "Preferred port of the MCP server used by external assistants "
+            "(e.g. VS Code Copilot).<br>If this port is busy, the next free port "
+            "is used."
+        ),
+    )
+    mcp_persistent_token = gds.BoolItem(
+        "",
+        _("Persistent MCP token"),
+        help=_(
+            "When enabled, the MCP server keeps the same token between sessions, "
+            "<br>so that the configuration of external assistants does not change."
+            "<br>The token is stored in a dedicated file of your user profile."
+            "<br>When disabled (default), a new token is created at each start."
+        ),
+    )
+    mcp_autostart = gds.BoolItem(
+        "",
+        _("Start the MCP server automatically"),
+        help=_(
+            "Start the server for external assistants when DataLab opens. "
+            "<br>Disabled by default."
+        ),
+    )
+    mcp_auto_approve = gds.BoolItem(
+        "",
+        _("Approve external assistant calls automatically"),
+        help=_(
+            "When enabled, the tool calls of external assistants (MCP) run without "
+            "confirmation,<br>including those modifying the workspace, except "
+            "macro runs, which you always confirm."
+            "<br>When disabled (default), you confirm each action modifying the "
+            "workspace.<br>Read-only tools never need confirmation."
+        ),
+    )
     available_memory_threshold = gds.IntItem(
         _("Memory threshold"),
         default=0,
@@ -754,12 +794,13 @@ class AISettings(gds.DataSet):
         _("Allow AI to create and run macros (Python code)"),
         default=True,
         help=_(
-            "When enabled, the AI assistant may create and execute Python "
-            "macros with full access to DataLab through the RemoteProxy API. "
-            "Each macro execution still requires explicit user confirmation.\n\n"
-            "Disable this option if you do not want the AI to be able to "
+            "When enabled, the AI assistant and the external assistants (MCP) may "
+            "create and execute Python macros with full access to DataLab through "
+            "the RemoteProxy API. Each macro execution still requires explicit "
+            "user confirmation.\n\n"
+            "Disable this option if you do not want any AI to be able to "
             "propose arbitrary code execution at all (the macro tool is then "
-            "hidden from the model entirely)."
+            "hidden from the models entirely)."
         ),
     )
 

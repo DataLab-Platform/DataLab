@@ -1,0 +1,147 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) 2023, DataLab Platform Developers
+# This file is distributed under the same license as the DataLab package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Language: fr\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Connect an external AI assistant to DataLab, the open-source scientific data analysis and visualization platform, with the Model Context Protocol (MCP)"
+msgstr "Connecter un assistant IA externe à DataLab, la plateforme open-source d'analyse et de visualisation de données scientifiques, avec le Model Context Protocol (MCP)"
+
+msgid "DataLab, MCP, Model Context Protocol, AI, assistant, VS Code, Copilot, agent"
+msgstr "DataLab, MCP, Model Context Protocol, IA, assistant, VS Code, Copilot, agent"
+
+msgid "External assistants (MCP)"
+msgstr "Assistants externes (MCP)"
+
+msgid "DataLab includes a **Model Context Protocol (MCP)** server: an external assistant, e.g. GitHub Copilot in VS Code, can then use the tools of the :ref:`ai_assistant` on the open DataLab session to list the signals and images, inspect them, create synthetic data, load files, run processing and analysis features, plugin actions and macros, and read their results."
+msgstr "DataLab intègre un serveur **Model Context Protocol (MCP)** : un assistant externe, par exemple GitHub Copilot dans VS Code, peut alors utiliser les outils de l':ref:`ai_assistant` sur la session ouverte de DataLab pour lister les signaux et les images, les inspecter, créer des données synthétiques, charger des fichiers, exécuter des traitements, des analyses, des actions de plugins et des macros, et lire leurs résultats."
+
+msgid "The assistant acts on the objects shown in DataLab: you see the results appear, and you confirm every action modifying the workspace, unless you approve the calls automatically, and every macro run (see :ref:`mcp_security`)."
+msgstr "L'assistant agit sur les objets affichés dans DataLab : vous voyez les résultats apparaître, et vous confirmez chaque action modifiant l'espace de travail, sauf si vous approuvez automatiquement les appels, ainsi que chaque exécution de macro (voir :ref:`mcp_security`)."
+
+msgid "The MCP server needs the optional ``mcp`` package. It is included in the standalone version of DataLab; with pip, install it with ``pip install datalab-platform[mcp]``. Without it, the **File > Connect an external assistant (MCP)...** action is disabled and its tooltip explains how to install it."
+msgstr "Le serveur MCP nécessite le paquet optionnel ``mcp``. Il est inclus dans la version autonome de DataLab ; avec pip, installez-le avec ``pip install datalab-platform[mcp]``. Sans lui, l'action **Fichier > Connecter un assistant externe (MCP)...** est désactivée et son info-bulle explique comment l'installer."
+
+msgid "Starting the server"
+msgstr "Démarrage du serveur"
+
+msgid "Select **File > Connect an external assistant (MCP)...**, or click **MCP server...** in the toolbar of the AI Assistant panel."
+msgstr "Sélectionnez **Fichier > Connecter un assistant externe (MCP)...**, ou cliquez sur **Serveur MCP...** dans la barre d'outils du panneau Assistant IA."
+
+msgid "Click **Start server**. The dialog shows the URL of the server (by default ``http://127.0.0.1:18090/mcp``, or the next free port) and its token."
+msgstr "Cliquez sur **Démarrer le serveur**. La boîte de dialogue affiche l'URL du serveur (par défaut ``http://127.0.0.1:18090/mcp``, ou le port libre suivant) et son jeton."
+
+msgid "Choose a connection method and copy the configuration given by the dialog (see below). The recommended stdio configuration is available even before starting the server."
+msgstr "Choisissez une méthode de connexion et copiez la configuration donnée par la boîte de dialogue (voir ci-dessous). La configuration stdio recommandée est disponible même avant le démarrage du serveur."
+
+msgid "The server stops when you click **Stop server** or when DataLab closes. It listens on this computer only (``127.0.0.1``); the preferred port can be changed in the **General** tab of the settings, and the ``DATALAB_MCP_PORT`` environment variable overrides it."
+msgstr "Le serveur s'arrête lorsque vous cliquez sur **Arrêter le serveur** ou à la fermeture de DataLab. Il n'écoute que sur cet ordinateur (``127.0.0.1``) ; le port préféré peut être modifié dans l'onglet **Général** des préférences, et la variable d'environnement ``DATALAB_MCP_PORT`` le remplace."
+
+msgid "To start the server whenever DataLab opens, check **Start the MCP server automatically when DataLab opens** in the dialog or the corresponding option in the **General** settings. Alternatively, start DataLab with ``DATALAB_MCP_ENABLED=1`` in its environment. Automatic start is off by default."
+msgstr "Pour démarrer le serveur à chaque ouverture de DataLab, cochez **Démarrer automatiquement le serveur MCP à l'ouverture de DataLab** dans la boîte de dialogue ou l'option correspondante des préférences **Général**. Vous pouvez aussi démarrer DataLab avec ``DATALAB_MCP_ENABLED=1`` dans son environnement. Le démarrage automatique est désactivé par défaut."
+
+msgid "Connecting an assistant"
+msgstr "Connexion d'un assistant"
+
+msgid "The assistant must run on the **same computer** as DataLab. A remote agent or container cannot use the local bridge or reach DataLab through its own ``127.0.0.1``."
+msgstr "L'assistant doit s'exécuter sur le **même ordinateur** que DataLab. Un agent distant ou un conteneur ne peut pas utiliser le pont local ni accéder à DataLab par son propre ``127.0.0.1``."
+
+msgid "Stdio bridge (recommended)"
+msgstr "Pont stdio (recommandé)"
+
+msgid "Select **Stdio bridge (recommended)** and copy the configuration. It contains the absolute path of the ``datalab-mcp`` console command (``DataLab-mcp.exe`` in the standalone version), but neither the server URL nor its token:"
+msgstr "Sélectionnez **Pont stdio (recommandé)** et copiez la configuration. Elle contient le chemin absolu de la commande console ``datalab-mcp`` (``DataLab-mcp.exe`` dans la version autonome), mais ni l'URL du serveur ni son jeton :"
+
+msgid "The bridge reads the connection file written by DataLab. The configuration therefore stays the same when the token is renewed, when DataLab restarts, or when the server uses another port. If the server stops, reconnect the assistant after starting it again. When DataLab uses a non-default configuration directory, the dialog includes its connection-file path in ``args``: copy those arguments as well."
+msgstr "Le pont lit le fichier de connexion écrit par DataLab. La configuration reste donc identique lorsque le jeton est renouvelé, lorsque DataLab redémarre ou lorsque le serveur utilise un autre port. Si le serveur s'arrête, reconnectez l'assistant après l'avoir redémarré. Lorsque DataLab utilise un répertoire de configuration non standard, la boîte de dialogue indique le chemin du fichier de connexion dans ``args`` : copiez aussi ces arguments."
+
+msgid "To diagnose the connection, run ``datalab-mcp --check`` in a terminal (or ``DataLab-mcp.exe --check`` in the standalone installation directory). If the configuration includes ``--connection-file``, pass the same argument to ``--check``. The bridge also accepts ``--wait SECONDS`` to wait for DataLab to start; by default it reports a missing server immediately."
+msgstr "Pour diagnostiquer la connexion, exécutez ``datalab-mcp --check`` dans un terminal (ou ``DataLab-mcp.exe --check`` dans le répertoire d'installation de la version autonome). Si la configuration contient ``--connection-file``, transmettez le même argument à ``--check``. Le pont accepte également ``--wait SECONDS`` pour attendre le démarrage de DataLab ; par défaut, il signale immédiatement l'absence du serveur."
+
+msgid "HTTP with an environment token"
+msgstr "HTTP avec un jeton d'environnement"
+
+msgid "Select **HTTP with environment token** while the server is running. This method requires a token that does not change:"
+msgstr "Sélectionnez **HTTP avec un jeton d'environnement** lorsque le serveur est démarré. Cette méthode nécessite un jeton qui ne change pas :"
+
+msgid "Set ``DATALAB_MCP_TOKEN`` to the same value in the environments of DataLab and the assistant **before starting them**. It must contain at least 32 printable ASCII characters without whitespace. When this variable is set, **Renew** is disabled."
+msgstr "Définissez ``DATALAB_MCP_TOKEN`` avec la même valeur dans les environnements de DataLab et de l'assistant **avant de les démarrer**. Le jeton doit contenir au moins 32 caractères ASCII imprimables sans espace. Lorsque cette variable est définie, **Renouveler** est désactivé."
+
+msgid "Alternatively, enable **Persistent MCP token** in the settings and set ``DATALAB_MCP_TOKEN`` in the assistant's environment to the token displayed by DataLab. If you renew that token, update the assistant's environment too."
+msgstr "Vous pouvez aussi activer **Jeton MCP persistant** dans les préférences et définir ``DATALAB_MCP_TOKEN`` dans l'environnement de l'assistant avec le jeton affiché par DataLab. Si vous renouvelez ce jeton, mettez aussi à jour l'environnement de l'assistant."
+
+msgid "The configuration contains a reference to the environment variable, not its value:"
+msgstr "La configuration contient une référence à la variable d'environnement, et non sa valeur :"
+
+msgid "The dialog warns if the server is using a port other than the preferred one: its URL may change on the next start. Update the assistant's configuration if that happens. Never put the token itself in a shared configuration file."
+msgstr "La boîte de dialogue vous avertit si le serveur utilise un port différent du port préféré : son URL peut changer au prochain démarrage. Mettez alors à jour la configuration de l'assistant. Ne placez jamais le jeton lui-même dans un fichier de configuration partagé."
+
+msgid "VS Code Copilot"
+msgstr ""
+
+msgid "For a Copilot session in VS Code, save the configuration as ``.mcp.json`` at the workspace root, or use **MCP: Add Server > Copilot Global** for your user configuration. Start the ``datalab`` server from **MCP: List Servers**, then ask Copilot, for example: *\"List the signals of DataLab, compute the FFT of the first one and give me the frequency of its main peak\"*."
+msgstr "Pour une session Copilot dans VS Code, enregistrez la configuration dans ``.mcp.json`` à la racine de l'espace de travail, ou utilisez **MCP: Add Server > Copilot Global** pour votre configuration utilisateur. Démarrez le serveur ``datalab`` avec **MCP: List Servers**, puis interrogez Copilot, par exemple : *« Liste les signaux de DataLab, calcule la FFT du premier et donne-moi la fréquence de son pic principal »*."
+
+msgid "The former editor-managed ``.vscode/mcp.json`` format with a prompted token is not the portable format used by Copilot sessions. See the `VS Code MCP configuration reference <https://code.visualstudio.com/docs/agents/reference/mcp-configuration>`_ for the supported locations and fields. Other assistants may use different configuration locations or fields; follow their documentation."
+msgstr "L'ancien format ``.vscode/mcp.json`` géré par l'éditeur et demandant le jeton n'est pas le format portable utilisé par les sessions Copilot. Consultez la `référence de configuration MCP de VS Code <https://code.visualstudio.com/docs/agents/reference/mcp-configuration>`_ pour connaître les emplacements et champs pris en charge. D'autres assistants peuvent utiliser des emplacements ou des champs différents ; suivez leur documentation."
+
+msgid "Available tools"
+msgstr "Outils disponibles"
+
+msgid "The server publishes the tools of the :ref:`ai_assistant`: ``list_objects``, ``get_current_panel``, ``get_object_info``, ``list_available_operations``, ``get_api_help``, ``capture_view``, ``create_synthetic_signal``, ``create_synthetic_image``, ``load_file``, ``apply_operation``, ``get_results``, ``list_plugin_actions``, ``trigger_plugin_action``, ``create_and_run_macro`` and ``get_macro_console_output``."
+msgstr "Le serveur publie les outils de l':ref:`ai_assistant` : ``list_objects``, ``get_current_panel``, ``get_object_info``, ``list_available_operations``, ``get_api_help``, ``capture_view``, ``create_synthetic_signal``, ``create_synthetic_image``, ``load_file``, ``apply_operation``, ``get_results``, ``list_plugin_actions``, ``trigger_plugin_action``, ``create_and_run_macro`` et ``get_macro_console_output``."
+
+msgid "``list_available_operations`` describes the parameters of each processing feature: types, choices, bounds, units and default values."
+msgstr "``list_available_operations`` décrit les paramètres de chaque traitement : types, choix, bornes, unités et valeurs par défaut."
+
+msgid "``apply_operation`` runs a processing or analysis feature on the objects given by their UUID (``target_uuids``, and ``operand_uuid`` for the operations with a second operand), or on the selected objects. It returns the new objects, the analysis results with their units, and the errors and warnings of the computation."
+msgstr "``apply_operation`` exécute un traitement ou une analyse sur les objets donnés par leur UUID (``target_uuids``, et ``operand_uuid`` pour les opérations ayant un second opérande), ou sur les objets sélectionnés. Il renvoie les nouveaux objets, les résultats d'analyse avec leurs unités, ainsi que les erreurs et avertissements du calcul."
+
+msgid "``get_results`` returns the analysis results stored in objects."
+msgstr "``get_results`` renvoie les résultats d'analyse enregistrés dans les objets."
+
+msgid "``load_file`` loads a file given by its absolute path on the computer running DataLab. Headerless RAW images need their import parameters: no dialog box asks for them."
+msgstr "``load_file`` charge un fichier donné par son chemin absolu sur l'ordinateur exécutant DataLab. Les images RAW sans en-tête nécessitent leurs paramètres d'import : aucune boîte de dialogue ne les demande."
+
+msgid "``trigger_plugin_action`` runs an action of an installed plugin (see ``list_plugin_actions``) on the objects given by their UUID (``target_uuids``), or on the selected objects, and returns the new objects. Some actions open dialog boxes: complete them in DataLab before the call times out (5 minutes, including its confirmation)."
+msgstr "``trigger_plugin_action`` exécute une action d'un plugin installé (voir ``list_plugin_actions``) sur les objets donnés par leur UUID (``target_uuids``), ou sur les objets sélectionnés, et renvoie les nouveaux objets. Certaines actions ouvrent des boîtes de dialogue : complétez-les dans DataLab avant l'expiration de l'appel (5 minutes, confirmation comprise)."
+
+msgid "``create_and_run_macro`` runs a Python macro without adding it to the Macro panel, and returns its console output. When the assistant only writes a macro, without running it, the macro is added to the Macro panel. Macros drive DataLab through its remote control server: keep the **RPC server** option of the **General** settings enabled (default)."
+msgstr "``create_and_run_macro`` exécute une macro Python sans l'ajouter au panneau de macros, et renvoie la sortie de sa console. Lorsque l'assistant écrit seulement une macro, sans l'exécuter, la macro est ajoutée au panneau de macros. Les macros pilotent DataLab grâce à son serveur de contrôle à distance : gardez activée l'option **Serveur XML-RPC** de l'onglet **Général** des préférences (activée par défaut)."
+
+msgid "The macro tool is published while the **Allow AI to create and run macros** option of the **AI Assistant** settings is enabled, as for the AI Assistant panel. A change of this option applies to the next requests: reconnect the assistant to update its list of tools."
+msgstr "L'outil de macro est publié tant que l'option **Autoriser l'IA à créer et exécuter des macros** de l'onglet **Assistant IA** des préférences est activée, comme pour le panneau Assistant IA. Un changement de cette option s'applique aux requêtes suivantes : reconnectez l'assistant pour mettre à jour sa liste d'outils."
+
+msgid "Security"
+msgstr "Sécurité"
+
+msgid "**Local only**: the server listens on ``127.0.0.1`` and refuses requests addressed to another host or coming from a web page of another origin."
+msgstr "**Local uniquement** : le serveur écoute sur ``127.0.0.1`` et refuse les requêtes adressées à un autre hôte ou provenant d'une page web d'une autre origine."
+
+msgid "**Token**: every request needs the token. By default, a new token is created at each start of the server; with the **Persistent MCP token** option of the settings, the token is kept between sessions, in a file of the DataLab configuration directory readable by you only. **Renew** replaces the token: the assistants using the former one are refused. ``DATALAB_MCP_TOKEN``, if set, takes precedence over these options."
+msgstr "**Jeton** : chaque requête nécessite le jeton. Par défaut, un nouveau jeton est créé à chaque démarrage du serveur ; avec l'option **Jeton MCP persistant** des préférences, le jeton est conservé d'une session à l'autre, dans un fichier du répertoire de configuration de DataLab lisible par vous seul. **Renouveler** remplace le jeton : les assistants utilisant l'ancien sont refusés. Si elle est définie, la variable ``DATALAB_MCP_TOKEN`` est prioritaire sur ces options."
+
+msgid "**Connection file**: while the server runs, its URL and token are also stored in a connection file for the bridge. It is created with user-only permissions on POSIX; on Windows it inherits the permissions of your user profile. Keep the configuration directory private, especially if you use a custom directory. Other processes running as the same operating-system user can read the token: the user account is the security boundary."
+msgstr "**Fichier de connexion** : tant que le serveur fonctionne, son URL et son jeton sont aussi enregistrés dans un fichier de connexion pour le pont. Sous POSIX, il est créé avec des permissions réservées à l'utilisateur ; sous Windows, il hérite des permissions de votre profil utilisateur. Gardez le répertoire de configuration privé, en particulier si vous utilisez un répertoire personnalisé. Les autres processus exécutés par le même utilisateur du système peuvent lire le jeton : le compte utilisateur constitue la frontière de sécurité."
+
+msgid "**Confirmation**: every action modifying the workspace shows a confirmation dialog naming the external assistant, as in the AI Assistant panel. The read-only tools do not need confirmation. To let the external assistant work without confirmation, check **Approve the calls automatically** in the MCP dialog (or the **Approve external assistant calls automatically** option of the settings): the actions modifying the workspace then run directly, and remain visible in DataLab."
+msgstr "**Confirmation** : chaque action modifiant l'espace de travail affiche une boîte de confirmation nommant l'assistant externe, comme dans le panneau Assistant IA. Les outils en lecture seule ne nécessitent pas de confirmation. Pour laisser l'assistant externe travailler sans confirmation, cochez **Approuver automatiquement les appels** dans la boîte de dialogue MCP (ou l'option **Approuver automatiquement les appels des assistants externes** des préférences) : les actions modifiant l'espace de travail s'exécutent alors directement, et restent visibles dans DataLab."
+
+msgid "**Code execution**: macros and plugin actions run Python code with your rights, beyond DataLab. You always confirm macro runs, even when the calls are approved automatically: read the code shown by the dialog before running it. To prevent assistants from running macros, disable **Allow AI to create and run macros** in the **AI Assistant** settings."
+msgstr "**Exécution de code** : les macros et les actions de plugins exécutent du code Python avec vos droits, au-delà de DataLab. Vous confirmez toujours l'exécution des macros, même lorsque les appels sont approuvés automatiquement : lisez le code affiché par la boîte de dialogue avant de l'exécuter. Pour empêcher les assistants d'exécuter des macros, désactivez **Autoriser l'IA à créer et exécuter des macros** dans l'onglet **Assistant IA** des préférences."
+
+msgid "**One call at a time**: calls are run one after the other on the DataLab session; a call which has not started yet is cancelled when the server stops. While a call waits for a dialog box, e.g. the confirmation or a dialog box of a plugin action, the other calls are refused."
+msgstr "**Un appel à la fois** : les appels sont exécutés l'un après l'autre sur la session de DataLab ; un appel qui n'a pas encore commencé est annulé à l'arrêt du serveur. Tant qu'un appel attend une boîte de dialogue, par exemple la confirmation ou une boîte de dialogue d'une action de plugin, les autres appels sont refusés."
+
+msgid "The external assistant receives the information returned by the tools, e.g. the titles, metadata and results of your objects, a capture of the view or the output of a macro, and may send it to the language model it uses. Use a model and a provider suited to the confidentiality of your data."
+msgstr "L'assistant externe reçoit les informations renvoyées par les outils, par exemple les titres, métadonnées et résultats de vos objets, une capture de la vue ou la sortie d'une macro, et peut les transmettre au modèle de langage qu'il utilise. Utilisez un modèle et un fournisseur adaptés à la confidentialité de vos données."
+
+msgid "The :ref:`ai_assistant` describes the tools, and the :ref:`ref-to-webapi` gives programmatic access to DataLab from notebooks."
+msgstr "L':ref:`ai_assistant` décrit les outils, et l':ref:`ref-to-webapi` donne un accès programmatique à DataLab depuis des notebooks."

@@ -86,6 +86,8 @@ from datalab.gui.processor.base import FeatureNotFoundError
 from datalab.gui.processor.preview import PreviewExecutorCache
 from datalab.gui.settings import AI_OPTION_NAMES, edit_settings
 from datalab.gui.welcome import WelcomePanel
+from datalab.mcpserver import MCP_AVAILABLE, mcp_unavailable_message
+from datalab.mcpserver.actions import McpActions
 from datalab.objectmodel import (
     UUID_REGEX,
     ObjectGroup,
@@ -209,6 +211,7 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
         #: History entry of the HDF5 files being opened, recorded once opened
         self.__h5_open_entry: tuple | None = None
         self.webapi_actions: WebApiActions | None = None
+        self.mcp_actions: McpActions | None = None
 
         self.openh5_action: QW.QAction | None = None
         self.saveh5_action: QW.QAction | None = None
@@ -249,6 +252,7 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
 
         self.__register_plugins()
         self.webapi_actions = WebApiActions(self)
+        self.mcp_actions = McpActions(self)
 
     def _after_setup(self, console: bool) -> None:
         """Process remote requests, the main window being fully set up."""
@@ -970,6 +974,18 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
                 self.start_webapi_server()
             except Exception as e:  # pylint: disable=broad-exception-caught
                 print(f"Warning: Failed to auto-start WebAPI server: {e}")
+        mcp_enabled = os.environ.get("DATALAB_MCP_ENABLED") == "1"
+        if mcp_enabled or Conf.mcp_autostart.get(False):
+            if MCP_AVAILABLE:
+                try:
+                    assert self.mcp_actions is not None
+                    self.mcp_actions.controller.start()
+                except Exception:  # pylint: disable=broad-exception-caught
+                    logging.getLogger(__name__).exception(
+                        "Failed to auto-start the MCP server"
+                    )
+            elif mcp_enabled:
+                logging.getLogger(__name__).warning("%s", mcp_unavailable_message())
 
     def take_menu_screenshots(self) -> None:  # pragma: no cover
         """Take menu screenshots"""
@@ -2137,6 +2153,8 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
         if self.webapi_actions is not None:
             self.file_menu.addSeparator()
             self.webapi_actions.create_menu(self.file_menu)
+        if self.mcp_actions is not None:
+            self.file_menu.addAction(self.mcp_actions.action)
         if self.quit_action is not None:
             add_actions(self.file_menu, [self.quit_action])
 
@@ -3053,6 +3071,8 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
         super()._cleanup_before_reset()
         if self.webapi_actions is not None:
             self.webapi_actions.cleanup()
+        if self.mcp_actions is not None:
+            self.mcp_actions.cleanup()
 
     def _cleanup_after_state_save(self) -> None:
         """Persist DataLab UI state and unregister plugins after shutdown."""
