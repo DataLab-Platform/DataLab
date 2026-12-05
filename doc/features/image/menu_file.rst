@@ -100,16 +100,28 @@ colormap without altering pixel values). Multi-image files create one image per 
 When several RAW files are opened at once, DataLab asks whether to apply the same import
 parameters to all of them or to set the parameters of each file individually.
 
+When opening a file holding several images (slices of a NIfTI volume, pages of a TIFF
+stack, frames of an Andor SIF file or of other multi-frame formats such as SPE, GEL,
+NDPI or REC files), DataLab displays an **Image stack import** dialog showing the
+format of the file, its number of images, their dimensions and data type (and the
+spatial unit of a NIfTI volume), where you select the **First image** and the **Last
+image** to import, in the order of the file. The central slice of a NIfTI volume and
+all the images of the other formats are selected by default, and the dialog shows the
+number of selected images with their indicative memory size. Only the selected images
+of NIfTI, TIFF and SIF files are decoded, which makes the import of a few images of a
+large file faster. When several multi-image files are opened at once, each one has its
+own dialog; canceling a dialog skips its file. Each imported image has a ``stack``
+metadata entry giving its index in the file, the number of images of the file and
+their kind.
+
+By default, the images read from a multi-image file are gathered in a group named after
+the file: the **Group the images of multi-image files** I/O setting (see
+:ref:`settings`) disables this grouping.
+
 When opening a NIfTI file (``.nii`` or ``.nii.gz``, NIfTI-1 or NIfTI-2), a 2D image is
-opened directly. For a 3D volume, DataLab displays a **NIfTI image import** dialog
-showing the dimensions of the volume, its data type and its spatial unit, where you
-select the **First slice** and the **Last slice** to import, indexed along the third
-axis of the file. The central slice is selected by default, and the dialog shows the
-number of selected slices with their indicative memory size. Only the selected slices
-are read: each one becomes an image titled after the file and its slice index (e.g.
-``brain.nii.gz [k=12]``), and the slices of a volume are gathered in a group named after
-the file. When several volumes are opened at once, each one has its own dialog;
-canceling a dialog skips its volume.
+opened directly. The slices of a 3D volume are indexed along the third axis of the file:
+each one becomes an image titled after the file and its slice index (e.g.
+``brain.nii.gz [k=12]``).
 
 Pixel values are those of the file, scaling factors included, without any windowing.
 Pixel sizes and units come from the spatial transform of the file. The images are
@@ -130,9 +142,10 @@ NIfTI writing are not supported.
 .. note::
 
     The import parameters of each file are recorded in the history, so that replaying
-    an import opens the same slices without showing the dialog again. With the remote
-    control API, pass a :class:`sigima.io.NiftiImageImportParam` instance as ``param``
-    to open the slices of volumes without any dialog.
+    an import opens the same images without showing the dialog again. With the remote
+    control API, pass a :class:`sigima.io.ImageStackImportParam` instance as ``param``
+    to open the selected images of multi-image files without any dialog; without
+    ``param``, all their images are opened.
 .. note::
 
     DataLab also supports any image format that can be read by the `imageio` library,

@@ -45,17 +45,62 @@ msgstr "Les plugins peuvent également étendre les fonctionnalités d'entrée/s
 msgid "Object representing classic image file types"
 msgstr "Objet représentant les types de fichiers image classiques"
 
-msgid "Read data and return it"
-msgstr "Lire les données et les renvoyer"
+msgid "True if :meth:`read_slices` never decodes the images out of the range"
+msgstr "Vrai si :meth:`read_slices` ne décode jamais les images hors de la plage"
+
+msgid "Read one image, or a range of pages of a grayscale TIFF stack."
+msgstr "Lit une image, ou une plage de pages d'une pile TIFF en niveaux de gris."
 
 msgid "Parameters"
 msgstr "Paramètres"
 
-msgid "File name"
-msgstr "Nom du fichier"
+msgid "File name."
+msgstr "Nom du fichier."
+
+msgid "Callback worker object."
+msgstr "Objet worker de rappel."
+
+msgid "Range of pages of a TIFF file (:class:`sigima.io.ImageStackImportParam`), or None to read every page. Other formats accept no parameter."
+msgstr "Plage de pages d'un fichier TIFF (:class:`sigima.io.ImageStackImportParam`), ou None pour lire toutes les pages. Les autres formats n'acceptent aucun paramètre."
 
 msgid "Returns"
 msgstr "Retourne"
+
+msgid "Images read."
+msgstr "Images lues."
+
+msgid "Describe the pages of a TIFF file without decoding them."
+msgstr "Décrit les pages d'un fichier TIFF sans les décoder."
+
+msgid "Description of the file, or None if it is not a TIFF file."
+msgstr "Description du fichier, ou None s'il ne s'agit pas d'un fichier TIFF."
+
+msgid "Read a range of pages of a TIFF file, without decoding the others."
+msgstr "Lit une plage de pages d'un fichier TIFF, sans décoder les autres."
+
+msgid "Description of the file."
+msgstr "Description du fichier."
+
+msgid "First index."
+msgstr "Premier indice."
+
+msgid "Last index (included)."
+msgstr "Dernier indice (inclus)."
+
+msgid "Pages ``first`` to ``last``."
+msgstr "Pages ``first`` à ``last``."
+
+msgid "Read the image of a file, or the first page of a TIFF file."
+msgstr "Lit l'image d'un fichier, ou la première page d'un fichier TIFF."
+
+msgid "First image."
+msgstr "Première image."
+
+msgid "Read data and return it"
+msgstr "Lire les données et les renvoyer"
+
+msgid "File name"
+msgstr "Nom du fichier"
 
 msgid "Image array data"
 msgstr "Données du tableau de l'image"
