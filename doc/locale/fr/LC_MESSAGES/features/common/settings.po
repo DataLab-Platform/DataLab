@@ -518,6 +518,12 @@ msgstr "**Nom de fichier HDF5 dans le titre**"
 msgid "When enabled, the HDF5 file name is appended as a suffix to the title of the signal/image object."
 msgstr "Si le réglage est activé, le nom du fichier HDF5 est ajouté comme suffixe au titre de l'objet signal/image."
 
+msgid "**Group the images of multi-image files**"
+msgstr "**Grouper les images des fichiers multi-images**"
+
+msgid "When enabled (default), the images read from a file holding several images (e.g. the slices of a NIfTI volume or the pages of a TIFF stack) are gathered in a new group named after the file."
+msgstr "Si le réglage est activé (par défaut), les images lues dans un fichier contenant plusieurs images (par exemple les coupes d'un volume NIfTI ou les pages d'une pile TIFF) sont rassemblées dans un nouveau groupe portant le nom du fichier."
+
 msgid "AI Assistant"
 msgstr "Assistant IA"
 

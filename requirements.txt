@@ -14,6 +14,7 @@ guidata >= 3.17.3
 httpx
 jedi >= 0.18.2
 myst_parser
+nibabel >= 5.3
 opencv-python-headless >= 4.10.0.84
 packaging >= 21.3
 pandas >= 1.4, < 3.1

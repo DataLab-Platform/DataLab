@@ -33,15 +33,20 @@ from qtpy import QtWidgets as QW
 from sigima.io import (
     ImageExportOptionSpec,
     ImageExportParam,
+    ImageStackImportParam,
+    ImageStackInfo,
     RawImageImportParam,
     get_image_export_capabilities,
+    get_image_stack_info,
     get_supported_export_dtypes,
     prepare_image_export_preview,
     prepare_image_for_export,
     validate_image_export_configuration,
     write_image,
 )
+from sigima.io.base import IOAction
 from sigima.io.image import ImageIORegistry
+from sigima.io.image.base import ImageStackFormatBase
 from sigima.objects import ImageDatatypes, ImageObj, ImageROI, NewImageParam
 
 from datalab.config import Conf, _
@@ -378,6 +383,154 @@ def is_raw_image_file(filename: str) -> bool:
     return osp.splitext(filename)[1].lower() == ".raw"
 
 
+def inspect_image_stacks(filenames: list[str]) -> dict[str, ImageStackInfo]:
+    """Describe the multi-image files among files, without decoding their images.
+
+    Args:
+        filenames: File names.
+
+    Returns:
+        Description of each file holding several images. Files holding a single
+        image, files of other formats and files whose description fails are left
+        out: reading them reports any error, like any other unreadable file.
+    """
+    infos: dict[str, ImageStackInfo] = {}
+    for fname in filenames:
+        try:
+            info = get_image_stack_info(fname)
+        except Exception:  # pylint: disable=broad-exception-caught
+            continue
+        if info is not None and info.is_stack:
+            infos[fname] = info
+    return infos
+
+
+def format_memory_size(nbytes: int) -> str:
+    """Return a memory size with a binary unit, e.g. ``"1.5 MiB"``.
+
+    Args:
+        nbytes: Size in bytes.
+
+    Returns:
+        Formatted size.
+    """
+    size = float(nbytes)
+    for unit in ("B", "KiB", "MiB", "GiB"):
+        if size < 1024.0 or unit == "GiB":
+            return f"{size:.0f} {unit}" if unit == "B" else f"{size:.1f} {unit}"
+        size /= 1024.0
+    raise AssertionError("unreachable")
+
+
+#: Prefix of the selection summary of an invalid image selection
+STACK_INVALID_SELECTION = "⚠"
+
+
+def get_stack_selection_summary(info: ImageStackInfo, first: int, last: int) -> str:
+    """Return the summary of an image selection shown by the stack import dialog.
+
+    Args:
+        info: Description of the multi-image file.
+        first: First selected image index.
+        last: Last selected image index (included).
+
+    Returns:
+        Number of selected images and indicative memory size, or a message
+        starting with :data:`STACK_INVALID_SELECTION` if the selection is invalid.
+    """
+    last_index = info.slice_count - 1
+    if not 0 <= first <= last <= last_index:
+        return (
+            STACK_INVALID_SELECTION
+            + " "
+            + (_("indices must satisfy 0 ≤ first ≤ last ≤ %d") % last_index)
+        )
+    count = last - first + 1
+    return _("%d image(s) selected (about %s in memory)") % (
+        count,
+        format_memory_size(count * info.slice_nbytes),
+    )
+
+
+def create_stack_import_gui_param(info: ImageStackInfo) -> gds.DataSet:
+    """Create the image selection dialog parameters of a multi-image file.
+
+    The dialog describes the file, preselects the images suggested by its format
+    (e.g. the central slice of a NIfTI volume, or all the pages of a TIFF stack)
+    and updates the number of selected images and their memory size. Its OK button
+    is disabled while the selection is invalid.
+
+    Args:
+        info: Description of the multi-image file.
+
+    Returns:
+        Dialog parameters, converted with :func:`get_stack_import_param`.
+    """
+    last_index = info.slice_count - 1
+    first, last = info.default_selection
+
+    def update_summary(instance: gds.DataSet, _item=None, _value=None) -> None:
+        instance.selection = get_stack_selection_summary(
+            info, instance.first_slice, instance.last_slice
+        )
+
+    attributes = {
+        "first_slice": gds.IntItem(
+            _("First image"), default=first, min=0, max=last_index
+        ).set_prop("display", callback=update_summary),
+        "last_slice": gds.IntItem(
+            _("Last image"), default=last, min=0, max=last_index
+        ).set_prop("display", callback=update_summary),
+        "selection": gds.TextItem(
+            _("Selection"),
+            default=get_stack_selection_summary(info, first, last),
+            regexp=f"^(?!{STACK_INVALID_SELECTION})",
+        ).set_prop("display", readonly=True),
+    }
+    paramclass = type("ImageStackImportGUIParam", (gds.DataSet,), attributes)
+    param = paramclass(
+        title=f"{_('Image stack import')} - {osp.basename(info.filename)}"
+    )
+    comment = _("%s file of %d %s (0 to %d) of %d × %d pixels, data type %s.") % (
+        info.format_name,
+        info.slice_count,
+        info.axis_label,
+        last_index,
+        info.width,
+        info.height,
+        info.data_dtype,
+    )
+    if info.spatial_unit:
+        comment += " " + _("Spatial unit: %s.") % info.spatial_unit
+    if info.details:
+        comment += " " + info.details
+    comment += (
+        "<br>"
+        + _(
+            "Select the images to import, in the order of the file. Each image is "
+            "imported with the data type %s: the memory size is indicative, "
+            "processing may need more."
+        )
+        % info.image_dtype
+    )
+    param.set_comment(comment)
+    return param
+
+
+def get_stack_import_param(param: gds.DataSet) -> ImageStackImportParam:
+    """Return the import parameters of an image selection dialog.
+
+    Args:
+        param: Parameters created by :func:`create_stack_import_gui_param`.
+
+    Returns:
+        Image stack import parameters, as recorded by the history.
+    """
+    return ImageStackImportParam.create(
+        first_slice=param.first_slice, last_slice=param.last_slice
+    )
+
+
 def create_image_export_gui_param(obj: ImageObj, filename: str) -> ImageExportGUIParam:
     """Create format-aware image export parameters with practical defaults.
 
@@ -560,43 +713,125 @@ class ImagePanel(BaseDataPanel[ImageObj, ImageROI, roieditor.ImageROIEditor]):
     def edit_import_parameters(
         self, filenames: list[str], param: gds.DataSet | None = None
     ) -> list[tuple[str, gds.DataSet | None]] | None:
-        """Return files to import with their RAW image import parameters.
+        """Return files to import with their RAW or image stack import parameters.
 
         When several RAW files are imported, the user first chooses whether the same
         parameters apply to all of them (a single dialog) or not (one dialog per
-        file).
+        file). The images of each multi-image file (slices of a NIfTI volume, pages
+        of a TIFF stack, frames of a SIF file...) are selected in a dialog of their
+        own; files holding a single image need no parameters.
+
+        A file whose description fails is kept without parameters: reading it then
+        reports the error, like any other unreadable file.
 
         Args:
             filenames: File names to import.
-            param: Optional RAW image import parameters applied to every RAW file
-             without showing any dialog (e.g. remote control).
+            param: Optional RAW or image stack import parameters applied to every
+             file of the matching kind, without showing any dialog (e.g. remote
+             control). The other files get no parameters: RAW files then fail to
+             be read, and multi-image files are read entirely.
 
         Returns:
-            File names with aligned import parameters, without the RAW files whose
+            File names with aligned import parameters, without the files whose
             dialog was cancelled, or None if the whole import was cancelled.
 
         Raises:
-            TypeError: If ``param`` is not a RAW image import parameter set.
+            TypeError: If ``param`` is neither a RAW nor an image stack import
+             parameter set.
         """
         raw_files = [fname for fname in filenames if is_raw_image_file(fname)]
+        other_files = [fname for fname in filenames if fname not in raw_files]
+        raw_params: dict[str, RawImageImportParam | None] = {}
+        stack_params: dict[str, ImageStackImportParam | None] = {}
         if param is not None:
-            if not isinstance(param, RawImageImportParam):
+            if isinstance(param, RawImageImportParam):
+                raw_params = {fname: copy.deepcopy(param) for fname in raw_files}
+            elif isinstance(param, ImageStackImportParam):
+                raw_params = dict.fromkeys(raw_files)
+                stack_params = {
+                    fname: copy.deepcopy(param)
+                    for fname in inspect_image_stacks(other_files)
+                }
+            else:
                 raise TypeError(
-                    "Image import parameters must be RawImageImportParam, "
-                    f"got {type(param).__name__}"
+                    "Image import parameters must be RawImageImportParam or "
+                    f"ImageStackImportParam, got {type(param).__name__}"
                 )
-            raw_params = {fname: copy.deepcopy(param) for fname in raw_files}
-        elif raw_files:
-            raw_params = self.edit_raw_import_parameters(raw_files)
-            if raw_params is None:
-                return None
         else:
-            raw_params = {}
-        return [
-            (fname, raw_params.get(fname))
-            for fname in filenames
-            if not is_raw_image_file(fname) or fname in raw_params
-        ]
+            if raw_files:
+                raw_params = self.edit_raw_import_parameters(raw_files)
+                if raw_params is None:
+                    return None
+            stack_params = self.edit_stack_import_parameters(other_files)
+        result: list[tuple[str, gds.DataSet | None]] = []
+        for fname in filenames:
+            if fname in raw_files:
+                if fname in raw_params:
+                    result.append((fname, raw_params[fname]))
+            elif fname in stack_params:
+                if stack_params[fname] is not None:
+                    result.append((fname, stack_params[fname]))
+            else:
+                result.append((fname, None))
+        return result
+
+    def edit_stack_import_parameters(
+        self, filenames: list[str]
+    ) -> dict[str, ImageStackImportParam | None]:
+        """Select the images of each multi-image file, in one dialog per file.
+
+        In unattended mode, no dialog is shown and every image is read.
+
+        Args:
+            filenames: File names, possibly holding a single image.
+
+        Returns:
+            Parameters of the multi-image files: None for the files whose dialog
+            was cancelled, which are not read. In unattended mode, the result is
+            empty, so that every image is read.
+        """
+        stack_params: dict[str, ImageStackImportParam | None] = {}
+        if execenv.unattended:
+            return stack_params
+        for fname, info in inspect_image_stacks(filenames).items():
+            guiparam = create_stack_import_gui_param(info)
+            if guiparam.edit(parent=self.parentWidget()):
+                stack_params[fname] = get_stack_import_param(guiparam)
+            else:
+                stack_params[fname] = None
+        return stack_params
+
+    def groups_file_objects(self, filename: str) -> bool:
+        """Return True if the objects read from a file are grouped by default.
+
+        The images read from a multi-image file (e.g. the slices of a NIfTI volume)
+        are grouped under the file name, when more than one image is read, unless
+        the ``group_multi_image_files`` option is disabled.
+
+        Args:
+            filename: File name.
+
+        Returns:
+            True for files holding several images, if the option is enabled. Files
+            whose format must decode them to count their images (e.g. formats read
+            with imageio) are assumed to hold several images, to avoid reading them
+            twice.
+        """
+        if not Conf.group_multi_image_files.get():
+            return False
+        try:
+            fmt = ImageIORegistry.get_format(filename, IOAction.LOAD)
+        except NotImplementedError:
+            return False
+        if not isinstance(fmt, ImageStackFormatBase):
+            return False
+        if not fmt.PARTIAL_READ:
+            return True
+        try:
+            info = fmt.get_stack_info(filename)
+        except Exception:  # pylint: disable=broad-exception-caught
+            return False
+        return info is not None and info.is_stack
 
     def edit_raw_import_parameters(
         self, raw_files: list[str]

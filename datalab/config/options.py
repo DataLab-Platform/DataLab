@@ -508,6 +508,18 @@ class DataLabOptions(SigimaXOptions):
             category="io",
             description="Persisted settings for the 'add metadata' dialog.",
         )
+        self.group_multi_image_files = TypedOptionField(
+            self,
+            "group_multi_image_files",
+            category="io",
+            default=True,
+            expected_type=bool,
+            description=(
+                "If True, the images read from a multi-image file (e.g. the slices "
+                "of a NIfTI volume or the pages of a TIFF stack) are grouped under "
+                "the file name."
+            ),
+        )
 
         # ===================================================================
         # Macro options — DataLab-specific (former [macro] section, prefixed)

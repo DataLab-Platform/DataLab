@@ -82,7 +82,11 @@ Create a new image from the following supported filetypes:
       - .ima
     * - Headerless RAW files
       - .raw
+    * - NIfTI files [#nifti]_
+      - .nii, .nii.gz
 
+.. [#nifti] Requires the optional NiBabel package: install the ``neuroimaging`` extra of
+   DataLab (``pip install datalab-platform[neuroimaging]``).
 .. note::
 
     Thales Pixium FXD files, and the writing of Dürr NDT XYZ files, are supported
@@ -96,6 +100,52 @@ colormap without altering pixel values). Multi-image files create one image per 
 When several RAW files are opened at once, DataLab asks whether to apply the same import
 parameters to all of them or to set the parameters of each file individually.
 
+When opening a file holding several images (slices of a NIfTI volume, pages of a TIFF
+stack, frames of an Andor SIF file or of other multi-frame formats such as SPE, GEL,
+NDPI or REC files), DataLab displays an **Image stack import** dialog showing the
+format of the file, its number of images, their dimensions and data type (and the
+spatial unit of a NIfTI volume), where you select the **First image** and the **Last
+image** to import, in the order of the file. The central slice of a NIfTI volume and
+all the images of the other formats are selected by default, and the dialog shows the
+number of selected images with their indicative memory size. Only the selected images
+of NIfTI, TIFF and SIF files are decoded, which makes the import of a few images of a
+large file faster. When several multi-image files are opened at once, each one has its
+own dialog; canceling a dialog skips its file. Each imported image has a ``stack``
+metadata entry giving its index in the file, the number of images of the file and
+their kind.
+
+By default, the images read from a multi-image file are gathered in a group named after
+the file: the **Group the images of multi-image files** I/O setting (see
+:ref:`settings`) disables this grouping.
+
+When opening a NIfTI file (``.nii`` or ``.nii.gz``, NIfTI-1 or NIfTI-2), a 2D image is
+opened directly. The slices of a 3D volume are indexed along the third axis of the file:
+each one becomes an image titled after the file and its slice index (e.g.
+``brain.nii.gz [k=12]``).
+
+Pixel values are those of the file, scaling factors included, without any windowing.
+Pixel sizes and units come from the spatial transform of the file. The images are
+displayed in pixels when this transform or the voxel sizes are invalid, when the
+transform shears the slice plane, or when the spatial unit is unknown. The images are
+not reoriented: the X and Y axes follow
+the first two axes of the file, and the position of each slice in space is not shown.
+The NIfTI header information (format version, slice index, spatial transform,
+calibration) is stored in the ``nifti`` metadata of each image. Volumes with four
+dimensions or more, complex and color images, separate ``.hdr``/``.img`` files and
+NIfTI writing are not supported.
+
+.. warning::
+
+    Opening a NIfTI file does not de-identify it: the file name, the image titles and
+    the ``nifti`` metadata are kept in the workspace and in the files saved from it.
+
+.. note::
+
+    The import parameters of each file are recorded in the history, so that replaying
+    an import opens the same images without showing the dialog again. With the remote
+    control API, pass a :class:`sigima.io.ImageStackImportParam` instance as ``param``
+    to open the selected images of multi-image files without any dialog; without
+    ``param``, all their images are opened.
 .. note::
 
     DataLab also supports any image format that can be read by the `imageio` library,
