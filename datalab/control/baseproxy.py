@@ -293,7 +293,7 @@ class AbstractDLControl(abc.ABC):
             param: Optional format-specific import parameters applied to every
              file requiring them, without showing any dialog (e.g.
              :class:`sigima.io.RawImageImportParam` for RAW images or
-             :class:`sigima.io.NiftiImageImportParam` for NIfTI volumes).
+             :class:`sigima.io.ImageStackImportParam` for multi-image files).
              Defaults to None.
         """
 
@@ -306,7 +306,7 @@ class AbstractDLControl(abc.ABC):
             param: Optional format-specific import parameters applied to every
              file requiring them, without showing any dialog (e.g.
              :class:`sigima.io.RawImageImportParam` for RAW images or
-             :class:`sigima.io.NiftiImageImportParam` for NIfTI volumes).
+             :class:`sigima.io.ImageStackImportParam` for multi-image files).
              Defaults to None.
         """
 
@@ -911,7 +911,7 @@ class BaseProxy(AbstractDLControl, metaclass=abc.ABCMeta):
             param: Optional format-specific import parameters applied to every
              file requiring them, without showing any dialog (e.g.
              :class:`sigima.io.RawImageImportParam` for RAW images or
-             :class:`sigima.io.NiftiImageImportParam` for NIfTI volumes).
+             :class:`sigima.io.ImageStackImportParam` for multi-image files).
              Defaults to None.
         """
         self._datalab.load_from_files(filenames, param)
@@ -924,7 +924,7 @@ class BaseProxy(AbstractDLControl, metaclass=abc.ABCMeta):
             param: Optional format-specific import parameters applied to every
              file requiring them, without showing any dialog (e.g.
              :class:`sigima.io.RawImageImportParam` for RAW images or
-             :class:`sigima.io.NiftiImageImportParam` for NIfTI volumes).
+             :class:`sigima.io.ImageStackImportParam` for multi-image files).
              Defaults to None.
         """
         self._datalab.load_from_directory(path, param)

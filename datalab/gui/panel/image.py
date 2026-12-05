@@ -33,11 +33,11 @@ from qtpy import QtWidgets as QW
 from sigima.io import (
     ImageExportOptionSpec,
     ImageExportParam,
-    NiftiImageImportParam,
-    NiftiImageInfo,
+    ImageStackImportParam,
+    ImageStackInfo,
     RawImageImportParam,
     get_image_export_capabilities,
-    get_nifti_image_info,
+    get_image_stack_info,
     get_supported_export_dtypes,
     prepare_image_export_preview,
     prepare_image_for_export,
@@ -46,7 +46,7 @@ from sigima.io import (
 )
 from sigima.io.base import IOAction
 from sigima.io.image import ImageIORegistry
-from sigima.io.image.nifti import NiftiImageFormat
+from sigima.io.image.base import ImageStackFormatBase
 from sigima.objects import ImageDatatypes, ImageObj, ImageROI, NewImageParam
 
 from datalab.config import Conf, _
@@ -383,39 +383,25 @@ def is_raw_image_file(filename: str) -> bool:
     return osp.splitext(filename)[1].lower() == ".raw"
 
 
-def is_nifti_image_file(filename: str) -> bool:
-    """Return True if the image registry reads the file as a NIfTI image.
+def inspect_image_stacks(filenames: list[str]) -> dict[str, ImageStackInfo]:
+    """Describe the multi-image files among files, without decoding their images.
 
     Args:
-        filename: File name.
+        filenames: File names.
 
     Returns:
-        True if the file is read by the NIfTI format, which is only registered
-        when NiBabel is installed.
+        Description of each file holding several images. Files holding a single
+        image, files of other formats and files whose description fails are left
+        out: reading them reports any error, like any other unreadable file.
     """
-    try:
-        fmt = ImageIORegistry.get_format(filename, IOAction.LOAD)
-    except NotImplementedError:
-        return False
-    return isinstance(fmt, NiftiImageFormat)
-
-
-def inspect_nifti_files(nifti_files: list[str]) -> dict[str, NiftiImageInfo | None]:
-    """Read the header information of NIfTI files, without their voxels.
-
-    Args:
-        nifti_files: NIfTI file names.
-
-    Returns:
-        Header information of each file, or None if its header cannot be read
-        (reading the file reports the error).
-    """
-    infos: dict[str, NiftiImageInfo | None] = {}
-    for fname in nifti_files:
+    infos: dict[str, ImageStackInfo] = {}
+    for fname in filenames:
         try:
-            infos[fname] = get_nifti_image_info(fname)
+            info = get_image_stack_info(fname)
         except Exception:  # pylint: disable=broad-exception-caught
-            infos[fname] = None
+            continue
+        if info is not None and info.is_stack:
+            infos[fname] = info
     return infos
 
 
@@ -436,106 +422,111 @@ def format_memory_size(nbytes: int) -> str:
     raise AssertionError("unreachable")
 
 
-#: Prefix of the selection summary of an invalid NIfTI slice range
-NIFTI_INVALID_SELECTION = "⚠"
+#: Prefix of the selection summary of an invalid image selection
+STACK_INVALID_SELECTION = "⚠"
 
 
-def get_nifti_selection_summary(info: NiftiImageInfo, first: int, last: int) -> str:
-    """Return the summary of a slice selection shown by the NIfTI import dialog.
+def get_stack_selection_summary(info: ImageStackInfo, first: int, last: int) -> str:
+    """Return the summary of an image selection shown by the stack import dialog.
 
     Args:
-        info: Header information of the NIfTI volume.
-        first: First selected slice index.
-        last: Last selected slice index (included).
+        info: Description of the multi-image file.
+        first: First selected image index.
+        last: Last selected image index (included).
 
     Returns:
-        Number of selected slices and indicative memory size, or a message
-        starting with :data:`NIFTI_INVALID_SELECTION` if the selection is invalid.
+        Number of selected images and indicative memory size, or a message
+        starting with :data:`STACK_INVALID_SELECTION` if the selection is invalid.
     """
     last_index = info.slice_count - 1
     if not 0 <= first <= last <= last_index:
         return (
-            NIFTI_INVALID_SELECTION
+            STACK_INVALID_SELECTION
             + " "
             + (_("indices must satisfy 0 ≤ first ≤ last ≤ %d") % last_index)
         )
     count = last - first + 1
-    return _("%d slice(s) selected (about %s in memory)") % (
+    return _("%d image(s) selected (about %s in memory)") % (
         count,
         format_memory_size(count * info.slice_nbytes),
     )
 
 
-def create_nifti_import_gui_param(info: NiftiImageInfo) -> gds.DataSet:
-    """Create the slice selection dialog parameters of a NIfTI volume.
+def create_stack_import_gui_param(info: ImageStackInfo) -> gds.DataSet:
+    """Create the image selection dialog parameters of a multi-image file.
 
-    The dialog shows the dimensions of the volume, preselects its central slice
-    and updates the number of selected slices and their memory size. Its OK button
+    The dialog describes the file, preselects the images suggested by its format
+    (e.g. the central slice of a NIfTI volume, or all the pages of a TIFF stack)
+    and updates the number of selected images and their memory size. Its OK button
     is disabled while the selection is invalid.
 
     Args:
-        info: Header information of the NIfTI volume.
+        info: Description of the multi-image file.
 
     Returns:
-        Dialog parameters, converted with :func:`get_nifti_import_param`.
+        Dialog parameters, converted with :func:`get_stack_import_param`.
     """
     last_index = info.slice_count - 1
-    center = info.slice_count // 2
+    first, last = info.default_selection
 
     def update_summary(instance: gds.DataSet, _item=None, _value=None) -> None:
-        instance.selection = get_nifti_selection_summary(
+        instance.selection = get_stack_selection_summary(
             info, instance.first_slice, instance.last_slice
         )
 
     attributes = {
         "first_slice": gds.IntItem(
-            _("First slice"), default=center, min=0, max=last_index
+            _("First image"), default=first, min=0, max=last_index
         ).set_prop("display", callback=update_summary),
         "last_slice": gds.IntItem(
-            _("Last slice"), default=center, min=0, max=last_index
+            _("Last image"), default=last, min=0, max=last_index
         ).set_prop("display", callback=update_summary),
         "selection": gds.TextItem(
             _("Selection"),
-            default=get_nifti_selection_summary(info, center, center),
-            regexp=f"^(?!{NIFTI_INVALID_SELECTION})",
+            default=get_stack_selection_summary(info, first, last),
+            regexp=f"^(?!{STACK_INVALID_SELECTION})",
         ).set_prop("display", readonly=True),
     }
-    paramclass = type("NiftiImageImportGUIParam", (gds.DataSet,), attributes)
+    paramclass = type("ImageStackImportGUIParam", (gds.DataSet,), attributes)
     param = paramclass(
-        title=f"{_('NIfTI image import')} - {osp.basename(info.filename)}"
+        title=f"{_('Image stack import')} - {osp.basename(info.filename)}"
     )
-    unit = info.spatial_unit or _("not specified")
-    param.set_comment(
-        _(
-            "Volume of %d × %d pixels and %d slices (k = 0 to %d), "
-            "data type %s, spatial unit: %s.<br>"
-            "Select the slices to import, indexed along the third axis of the "
-            "file. Each slice is imported as an image of type %s: the memory "
-            "size is indicative, processing may need more."
-        )
-        % (
-            info.width,
-            info.height,
-            info.slice_count,
-            last_index,
-            info.data_dtype,
-            unit,
-            info.image_dtype,
-        )
+    comment = _("%s file of %d %s (0 to %d) of %d × %d pixels, data type %s.") % (
+        info.format_name,
+        info.slice_count,
+        info.axis_label,
+        last_index,
+        info.width,
+        info.height,
+        info.data_dtype,
     )
+    if info.spatial_unit:
+        comment += " " + _("Spatial unit: %s.") % info.spatial_unit
+    if info.details:
+        comment += " " + info.details
+    comment += (
+        "<br>"
+        + _(
+            "Select the images to import, in the order of the file. Each image is "
+            "imported with the data type %s: the memory size is indicative, "
+            "processing may need more."
+        )
+        % info.image_dtype
+    )
+    param.set_comment(comment)
     return param
 
 
-def get_nifti_import_param(param: gds.DataSet) -> NiftiImageImportParam:
-    """Return the NIfTI import parameters of a slice selection dialog.
+def get_stack_import_param(param: gds.DataSet) -> ImageStackImportParam:
+    """Return the import parameters of an image selection dialog.
 
     Args:
-        param: Parameters created by :func:`create_nifti_import_gui_param`.
+        param: Parameters created by :func:`create_stack_import_gui_param`.
 
     Returns:
-        NIfTI image import parameters, as recorded by the history.
+        Image stack import parameters, as recorded by the history.
     """
-    return NiftiImageImportParam.create(
+    return ImageStackImportParam.create(
         first_slice=param.first_slice, last_slice=param.last_slice
     )
 
@@ -722,116 +713,121 @@ class ImagePanel(BaseDataPanel[ImageObj, ImageROI, roieditor.ImageROIEditor]):
     def edit_import_parameters(
         self, filenames: list[str], param: gds.DataSet | None = None
     ) -> list[tuple[str, gds.DataSet | None]] | None:
-        """Return files to import with their RAW or NIfTI import parameters.
+        """Return files to import with their RAW or image stack import parameters.
 
         When several RAW files are imported, the user first chooses whether the same
         parameters apply to all of them (a single dialog) or not (one dialog per
-        file). The slices of each NIfTI volume are selected in a dialog of their own;
-        2D NIfTI images need no parameters.
+        file). The images of each multi-image file (slices of a NIfTI volume, pages
+        of a TIFF stack, frames of a SIF file...) are selected in a dialog of their
+        own; files holding a single image need no parameters.
 
-        A NIfTI file whose header cannot be inspected is kept without parameters:
-        reading it then reports the error, like any other unreadable file.
+        A file whose description fails is kept without parameters: reading it then
+        reports the error, like any other unreadable file.
 
         Args:
             filenames: File names to import.
-            param: Optional RAW or NIfTI image import parameters applied to every
-             file of the matching format requiring them, without showing any
-             dialog (e.g. remote control). Files of the other format get no
-             parameters, so that reading those requiring parameters fails.
+            param: Optional RAW or image stack import parameters applied to every
+             file of the matching kind, without showing any dialog (e.g. remote
+             control). The other files get no parameters: RAW files then fail to
+             be read, and multi-image files are read entirely.
 
         Returns:
             File names with aligned import parameters, without the files whose
             dialog was cancelled, or None if the whole import was cancelled.
 
         Raises:
-            TypeError: If ``param`` is neither a RAW nor a NIfTI image import
+            TypeError: If ``param`` is neither a RAW nor an image stack import
              parameter set.
         """
         raw_files = [fname for fname in filenames if is_raw_image_file(fname)]
-        nifti_files = [fname for fname in filenames if is_nifti_image_file(fname)]
+        other_files = [fname for fname in filenames if fname not in raw_files]
         raw_params: dict[str, RawImageImportParam | None] = {}
-        nifti_params: dict[str, NiftiImageImportParam | None] = {}
+        stack_params: dict[str, ImageStackImportParam | None] = {}
         if param is not None:
             if isinstance(param, RawImageImportParam):
                 raw_params = {fname: copy.deepcopy(param) for fname in raw_files}
-                nifti_params = dict.fromkeys(nifti_files)
-            elif isinstance(param, NiftiImageImportParam):
+            elif isinstance(param, ImageStackImportParam):
                 raw_params = dict.fromkeys(raw_files)
-                nifti_params = {
+                stack_params = {
                     fname: copy.deepcopy(param)
-                    if info is None or info.is_volume
-                    else None
-                    for fname, info in inspect_nifti_files(nifti_files).items()
+                    for fname in inspect_image_stacks(other_files)
                 }
             else:
                 raise TypeError(
                     "Image import parameters must be RawImageImportParam or "
-                    f"NiftiImageImportParam, got {type(param).__name__}"
+                    f"ImageStackImportParam, got {type(param).__name__}"
                 )
         else:
             if raw_files:
                 raw_params = self.edit_raw_import_parameters(raw_files)
                 if raw_params is None:
                     return None
-            nifti_params = self.edit_nifti_import_parameters(nifti_files)
+            stack_params = self.edit_stack_import_parameters(other_files)
         result: list[tuple[str, gds.DataSet | None]] = []
         for fname in filenames:
-            if is_raw_image_file(fname):
+            if fname in raw_files:
                 if fname in raw_params:
                     result.append((fname, raw_params[fname]))
-            elif fname in nifti_files:
-                if fname in nifti_params:
-                    result.append((fname, nifti_params[fname]))
+            elif fname in stack_params:
+                if stack_params[fname] is not None:
+                    result.append((fname, stack_params[fname]))
             else:
                 result.append((fname, None))
         return result
 
-    def edit_nifti_import_parameters(
-        self, nifti_files: list[str]
-    ) -> dict[str, NiftiImageImportParam | None]:
-        """Select the slices of each NIfTI volume, in one dialog per volume.
+    def edit_stack_import_parameters(
+        self, filenames: list[str]
+    ) -> dict[str, ImageStackImportParam | None]:
+        """Select the images of each multi-image file, in one dialog per file.
 
-        In unattended mode, no dialog is shown: volumes get no parameters, so that
-        reading them fails explicitly.
+        In unattended mode, no dialog is shown and every image is read.
 
         Args:
-            nifti_files: NIfTI file names.
+            filenames: File names, possibly holding a single image.
 
         Returns:
-            Parameters of the files to read: None for 2D images, unreadable
-            headers and volumes in unattended mode. Volumes whose dialog was
-            cancelled are left out.
+            Parameters of the multi-image files: None for the files whose dialog
+            was cancelled, which are not read. In unattended mode, the result is
+            empty, so that every image is read.
         """
-        infos = inspect_nifti_files(nifti_files)
-        volumes = [
-            fname
-            for fname, info in infos.items()
-            if info is not None and info.is_volume
-        ]
-        nifti_params: dict[str, NiftiImageImportParam | None] = {
-            fname: None for fname in nifti_files if fname not in volumes
-        }
+        stack_params: dict[str, ImageStackImportParam | None] = {}
         if execenv.unattended:
-            nifti_params.update(dict.fromkeys(volumes))
-            return nifti_params
-        for fname in volumes:
-            guiparam = create_nifti_import_gui_param(infos[fname])
+            return stack_params
+        for fname, info in inspect_image_stacks(filenames).items():
+            guiparam = create_stack_import_gui_param(info)
             if guiparam.edit(parent=self.parentWidget()):
-                nifti_params[fname] = get_nifti_import_param(guiparam)
-        return nifti_params
+                stack_params[fname] = get_stack_import_param(guiparam)
+            else:
+                stack_params[fname] = None
+        return stack_params
 
     def groups_file_objects(self, filename: str) -> bool:
         """Return True if the objects read from a file are grouped by default.
 
-        The slices read from a NIfTI volume are grouped under the file name.
+        The images read from a multi-image file (e.g. the slices of a NIfTI volume)
+        are grouped under the file name, when more than one image is read.
 
         Args:
             filename: File name.
 
         Returns:
-            True for NIfTI files.
+            True for files holding several images. Files whose format must decode
+            them to count their images (e.g. formats read with imageio) are
+            assumed to hold several images, to avoid reading them twice.
         """
-        return is_nifti_image_file(filename)
+        try:
+            fmt = ImageIORegistry.get_format(filename, IOAction.LOAD)
+        except NotImplementedError:
+            return False
+        if not isinstance(fmt, ImageStackFormatBase):
+            return False
+        if not fmt.PARTIAL_READ:
+            return True
+        try:
+            info = fmt.get_stack_info(filename)
+        except Exception:  # pylint: disable=broad-exception-caught
+            return False
+        return info is not None and info.is_stack
 
     def edit_raw_import_parameters(
         self, raw_files: list[str]

@@ -81,7 +81,7 @@ class RawLoadPanelStub:
     _load_prepared_files = BaseDataPanel._load_prepared_files
     edit_import_parameters = ImagePanel.edit_import_parameters
     edit_raw_import_parameters = ImagePanel.edit_raw_import_parameters
-    edit_nifti_import_parameters = ImagePanel.edit_nifti_import_parameters
+    edit_stack_import_parameters = ImagePanel.edit_stack_import_parameters
     groups_file_objects = ImagePanel.groups_file_objects
     apply_import_parameters = ImagePanel.apply_import_parameters
 

@@ -1224,7 +1224,7 @@ class RemoteClient(BaseProxy):
             param: Optional format-specific import parameters applied to every
              file requiring them, without showing any dialog (e.g.
              :class:`sigima.io.RawImageImportParam` for RAW images or
-             :class:`sigima.io.NiftiImageImportParam` for NIfTI volumes).
+             :class:`sigima.io.ImageStackImportParam` for multi-image files).
              Defaults to None.
         """
         if param is None:
@@ -1240,7 +1240,7 @@ class RemoteClient(BaseProxy):
             param: Optional format-specific import parameters applied to every
              file requiring them, without showing any dialog (e.g.
              :class:`sigima.io.RawImageImportParam` for RAW images or
-             :class:`sigima.io.NiftiImageImportParam` for NIfTI volumes).
+             :class:`sigima.io.ImageStackImportParam` for multi-image files).
              Defaults to None.
         """
         if param is None:

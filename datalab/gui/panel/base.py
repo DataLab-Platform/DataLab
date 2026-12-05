@@ -3618,13 +3618,13 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
             create_group: if True, create a new group if more than one object is loaded
              for a single file; if False, all objects are added to the current group.
              Defaults to None: only the objects of the files whose format groups
-             them (e.g. the slices of a NIfTI volume) get a group of their own.
+             them (e.g. the images of a multi-image file) get a group of their own.
             add_objects: if True, add objects to the panel. Defaults to True.
             ignore_errors: if True, ignore errors when loading files. Defaults to False.
             import_params: Optional format-specific parameters aligned with file names.
              When provided by history replay, import dialogs are not reopened.
             param: Optional format-specific parameters applied to every file
-             requiring import parameters (e.g. RAW images or NIfTI volumes), without
+             accepting import parameters (e.g. RAW images or multi-image files), without
              showing any dialog. Cannot be combined with ``import_params``.
 
         Returns:
