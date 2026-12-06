@@ -107,10 +107,13 @@ format of the file, its number of images, their dimensions and data type (and th
 spatial unit of a NIfTI volume), where you select the **First image** and the **Last
 image** to import, in the order of the file. The central slice of a NIfTI volume and
 all the images of the other formats are selected by default, and the dialog shows the
-number of selected images with their indicative memory size. Only the selected images
-of NIfTI, TIFF and SIF files are decoded, which makes the import of a few images of a
-large file faster. When several multi-image files are opened at once, each one has its
-own dialog; canceling a dialog skips its file. Each imported image has a ``stack``
+number of selected images with their indicative memory size. NIfTI, TIFF and SIF files
+decode only the selected images, as do SPE files and compatible GEL, NDPI and REC
+files when their imageio reader supports it. For other layouts or readers, the dialog
+indicates the size of the pixel data decoded temporarily before only the selected
+images are kept. When several multi-image files are opened at once, each one has its
+own dialog; canceling a selection skips its file, whereas canceling the initial
+inspection stops the import. Each imported image has a ``stack``
 metadata entry giving its index in the file, the number of images of the file and
 their kind.
 

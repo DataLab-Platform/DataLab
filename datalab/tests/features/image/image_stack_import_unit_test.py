@@ -4,13 +4,19 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
 import pytest
 import tifffile
-from sigima.io import ImageStackImportParam, RawImageImportParam, get_image_stack_info
+from sigima.io import (
+    ImageStackImportParam,
+    RawImageImportParam,
+    get_image_stack_info,
+    read_images,
+)
 
 from datalab.gui.panel import image as panel_image
 from datalab.gui.panel.image import (
@@ -50,6 +56,7 @@ def save_tiff(filename, pages: int) -> str:
 def make_panel(**methods) -> SimpleNamespace:
     """Return a panel stub on which ``ImagePanel`` methods may be called."""
     panel = SimpleNamespace(parentWidget=lambda: None, **methods)
+    panel._inspect_image_stacks = inspect_image_stacks
     panel.edit_stack_import_parameters = lambda files: (
         ImagePanel.edit_stack_import_parameters(panel, files)
     )
@@ -116,6 +123,9 @@ def test_tiff_selection_dialog(tmp_path) -> None:
     assert (param.first_slice, param.last_slice) == (0, 3)
     assert "TIFF file of 4 pages (0 to 3) of 3 × 2 pixels" in param.get_comment()
     assert "4 image(s) selected (about 48 B in memory)" in param.selection
+    assert "decoded in full" not in param.get_comment()
+    fallback = create_stack_import_gui_param(replace(info, partial_read=False))
+    assert "decoded in full (about 48 B of image data)" in fallback.get_comment()
 
 
 def test_stack_dialogs_are_shown_once_per_stack(tmp_path) -> None:
@@ -192,18 +202,10 @@ def test_common_parameters_apply_to_their_kind(tmp_path) -> None:
 
 def test_multi_image_files_are_grouped_by_default(tmp_path) -> None:
     """Only the images of multi-image files get a group of their own by default."""
-    assert ImagePanel.groups_file_objects(None, save_tiff(tmp_path / "a.tif", 3))
-    assert not ImagePanel.groups_file_objects(None, save_tiff(tmp_path / "b.tif", 1))
-    assert not ImagePanel.groups_file_objects(None, str(tmp_path / "c.png"))
-    assert not ImagePanel.groups_file_objects(None, str(tmp_path / "d.raw"))
-
-
-@requires_nibabel
-def test_nifti_volumes_are_grouped_by_default(tmp_path) -> None:
-    """The slices of a NIfTI volume are grouped, unlike a 2D NIfTI image."""
-    assert ImagePanel.groups_file_objects(
-        None, save_nifti(tmp_path / "a.nii.gz", (4, 3, 5))
-    )
-    assert not ImagePanel.groups_file_objects(
-        None, save_nifti(tmp_path / "b.nii", (4, 3))
-    )
+    stack = save_tiff(tmp_path / "a.tif", 3)
+    single = save_tiff(tmp_path / "b.tif", 1)
+    images = read_images(stack)
+    assert ImagePanel.groups_file_objects(None, stack, images)
+    assert not ImagePanel.groups_file_objects(None, single, read_images(single))
+    # A serialized image may retain its original stack metadata.
+    assert not ImagePanel.groups_file_objects(None, str(tmp_path / "c.h5ima"), images)

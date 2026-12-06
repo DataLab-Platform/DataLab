@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import copy
 import functools
+import logging
 import os.path as osp
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Type
 from weakref import ReferenceType, ref
 
@@ -46,8 +47,9 @@ from sigima.io import (
 )
 from sigima.io.base import IOAction
 from sigima.io.image import ImageIORegistry
-from sigima.io.image.base import ImageStackFormatBase
+from sigima.io.image.base import STACK_METADATA_KEY, ImageStackFormatBase
 from sigima.objects import ImageDatatypes, ImageObj, ImageROI, NewImageParam
+from sigima.worker import CallbackWorkerProtocol
 
 from datalab.config import Conf, _
 from datalab.env import execenv
@@ -59,6 +61,7 @@ from datalab.gui.plothandler import ImagePlotHandler
 from datalab.gui.processor.image import ImageProcessor
 from datalab.gui.processor.preview import PreviewController
 from datalab.objectmodel import get_uuid
+from datalab.utils.qthelpers import CallbackWorker, qt_long_callback
 from datalab.widgets.processingpreview import ProcessingPreviewDialog
 
 if TYPE_CHECKING:
@@ -383,25 +386,38 @@ def is_raw_image_file(filename: str) -> bool:
     return osp.splitext(filename)[1].lower() == ".raw"
 
 
-def inspect_image_stacks(filenames: list[str]) -> dict[str, ImageStackInfo]:
-    """Describe the multi-image files among files, without decoding their images.
+def inspect_image_stacks(
+    filenames: list[str], worker: CallbackWorkerProtocol | None = None
+) -> dict[str, ImageStackInfo] | None:
+    """Describe the multi-image files, decoding pixels only where necessary.
 
     Args:
         filenames: File names.
+        worker: Optional progress and cancellation callback.
 
     Returns:
         Description of each file holding several images. Files holding a single
         image, files of other formats and files whose description fails are left
         out: reading them reports any error, like any other unreadable file.
+        None if inspection was cancelled.
     """
     infos: dict[str, ImageStackInfo] = {}
-    for fname in filenames:
+    for index, fname in enumerate(filenames, start=1):
+        if worker is not None and worker.was_canceled():
+            return None
         try:
             info = get_image_stack_info(fname)
-        except Exception:  # pylint: disable=broad-exception-caught
-            continue
-        if info is not None and info.is_stack:
-            infos[fname] = info
+        except NotImplementedError:
+            pass  # Unrecognized files are handled by the normal load path.
+        except (OSError, ValueError, ImportError, RuntimeError) as exc:
+            logging.getLogger(__name__).debug("Cannot inspect %s: %s", fname, exc)
+        else:
+            if info is not None and info.is_stack:
+                infos[fname] = info
+        if worker is not None:
+            if worker.was_canceled():
+                return None
+            worker.set_progress(index / len(filenames))
     return infos
 
 
@@ -504,6 +520,11 @@ def create_stack_import_gui_param(info: ImageStackInfo) -> gds.DataSet:
         comment += " " + _("Spatial unit: %s.") % info.spatial_unit
     if info.details:
         comment += " " + info.details
+    if not info.partial_read:
+        comment += "<br>" + _(
+            "This file is decoded in full (about %s of image data) before "
+            "keeping only the selected images."
+        ) % format_memory_size(info.slice_count * info.slice_nbytes)
     comment += (
         "<br>"
         + _(
@@ -748,10 +769,10 @@ class ImagePanel(BaseDataPanel[ImageObj, ImageROI, roieditor.ImageROIEditor]):
                 raw_params = {fname: copy.deepcopy(param) for fname in raw_files}
             elif isinstance(param, ImageStackImportParam):
                 raw_params = dict.fromkeys(raw_files)
-                stack_params = {
-                    fname: copy.deepcopy(param)
-                    for fname in inspect_image_stacks(other_files)
-                }
+                infos = self._inspect_image_stacks(other_files)
+                if infos is None:
+                    return None
+                stack_params = {fname: copy.deepcopy(param) for fname in infos}
             else:
                 raise TypeError(
                     "Image import parameters must be RawImageImportParam or "
@@ -763,6 +784,8 @@ class ImagePanel(BaseDataPanel[ImageObj, ImageROI, roieditor.ImageROIEditor]):
                 if raw_params is None:
                     return None
             stack_params = self.edit_stack_import_parameters(other_files)
+            if stack_params is None:
+                return None
         result: list[tuple[str, gds.DataSet | None]] = []
         for fname in filenames:
             if fname in raw_files:
@@ -775,9 +798,18 @@ class ImagePanel(BaseDataPanel[ImageObj, ImageROI, roieditor.ImageROIEditor]):
                 result.append((fname, None))
         return result
 
+    def _inspect_image_stacks(
+        self, filenames: list[str]
+    ) -> dict[str, ImageStackInfo] | None:
+        """Run stack inspection outside the GUI thread."""
+        if not filenames:
+            return {}
+        worker = CallbackWorker(inspect_image_stacks, filenames=filenames)
+        return qt_long_callback(self, _("Inspecting image files"), worker, True)
+
     def edit_stack_import_parameters(
         self, filenames: list[str]
-    ) -> dict[str, ImageStackImportParam | None]:
+    ) -> dict[str, ImageStackImportParam | None] | None:
         """Select the images of each multi-image file, in one dialog per file.
 
         In unattended mode, no dialog is shown and every image is read.
@@ -788,12 +820,15 @@ class ImagePanel(BaseDataPanel[ImageObj, ImageROI, roieditor.ImageROIEditor]):
         Returns:
             Parameters of the multi-image files: None for the files whose dialog
             was cancelled, which are not read. In unattended mode, the result is
-            empty, so that every image is read.
+            empty, so that every image is read. None if inspection was cancelled.
         """
         stack_params: dict[str, ImageStackImportParam | None] = {}
         if execenv.unattended:
             return stack_params
-        for fname, info in inspect_image_stacks(filenames).items():
+        infos = self._inspect_image_stacks(filenames)
+        if infos is None:
+            return None
+        for fname, info in infos.items():
             guiparam = create_stack_import_gui_param(info)
             if guiparam.edit(parent=self.parentWidget()):
                 stack_params[fname] = get_stack_import_param(guiparam)
@@ -801,7 +836,7 @@ class ImagePanel(BaseDataPanel[ImageObj, ImageROI, roieditor.ImageROIEditor]):
                 stack_params[fname] = None
         return stack_params
 
-    def groups_file_objects(self, filename: str) -> bool:
+    def groups_file_objects(self, filename: str, objects: Sequence[ImageObj]) -> bool:
         """Return True if the objects read from a file are grouped by default.
 
         The images read from a multi-image file (e.g. the slices of a NIfTI volume)
@@ -810,12 +845,11 @@ class ImagePanel(BaseDataPanel[ImageObj, ImageROI, roieditor.ImageROIEditor]):
 
         Args:
             filename: File name.
+            objects: Images read from the file.
 
         Returns:
-            True for files holding several images, if the option is enabled. Files
-            whose format must decode them to count their images (e.g. formats read
-            with imageio) are assumed to hold several images, to avoid reading them
-            twice.
+            True for images from a stack reader marked as stack members, if the
+            option is enabled.
         """
         if not Conf.group_multi_image_files.get():
             return False
@@ -823,15 +857,11 @@ class ImagePanel(BaseDataPanel[ImageObj, ImageROI, roieditor.ImageROIEditor]):
             fmt = ImageIORegistry.get_format(filename, IOAction.LOAD)
         except NotImplementedError:
             return False
-        if not isinstance(fmt, ImageStackFormatBase):
-            return False
-        if not fmt.PARTIAL_READ:
-            return True
-        try:
-            info = fmt.get_stack_info(filename)
-        except Exception:  # pylint: disable=broad-exception-caught
-            return False
-        return info is not None and info.is_stack
+        return (
+            isinstance(fmt, ImageStackFormatBase)
+            and bool(objects)
+            and all(STACK_METADATA_KEY in obj.metadata for obj in objects)
+        )
 
     def edit_raw_import_parameters(
         self, raw_files: list[str]

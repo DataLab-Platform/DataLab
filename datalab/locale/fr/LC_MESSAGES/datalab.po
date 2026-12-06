@@ -2318,6 +2318,13 @@ msgstr "Fichier %s de %d %s (0 à %d) de %d × %d pixels, type de données %s."
 msgid "Spatial unit: %s."
 msgstr "Unité spatiale : %s."
 
+msgid "Inspecting image files"
+msgstr "Inspection des fichiers image"
+
+#, python-format
+msgid "This file is decoded in full (about %s of image data) before keeping only the selected images."
+msgstr "Ce fichier est décodé en entier (environ %s de données image) avant de ne conserver que les images sélectionnées."
+
 #, python-format
 msgid "Select the images to import, in the order of the file. Each image is imported with the data type %s: the memory size is indicative, processing may need more."
 msgstr "Sélectionnez les images à importer, dans l'ordre du fichier. Chaque image est importée avec le type de données %s : la taille mémoire est indicative, les traitements peuvent en nécessiter davantage."

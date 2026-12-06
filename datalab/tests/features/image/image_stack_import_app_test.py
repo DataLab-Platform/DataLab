@@ -9,12 +9,16 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 import tifffile
+from qtpy import QtCore as QC
+from qtpy import QtWidgets as QW
 from sigima.client import utils as rpc_utils
 from sigima.io import ImageStackImportParam
+from sigima.io.image.formats import ClassicsImageFormat
 from sigima.objects import create_image
 
 from datalab.config import Conf
 from datalab.control.proxy import LocalProxy
+from datalab.gui.panel import image as panel_image
 from datalab.objectmodel import get_uuid
 from datalab.tests import datalab_test_app_context
 from datalab.tests.features.common.history_test_helpers import select_tree_entry
@@ -123,11 +127,50 @@ def test_tiff_stack_selection_groups_and_replays(tmp_path) -> None:
 
         panel.remove_all_objects()
         select_tree_entry(history, action.uuid)
-        with patch.object(ImageStackImportParam, "edit") as edit:
+        with (
+            patch.object(ImageStackImportParam, "edit") as edit,
+            patch.object(
+                ClassicsImageFormat,
+                "get_stack_info",
+                autospec=True,
+                side_effect=ClassicsImageFormat.get_stack_info,
+            ) as inspect_stack,
+        ):
             history.replay_restore_actions(restore_selection=False)
         edit.assert_not_called()
+        assert inspect_stack.call_count == 1  # The reader, not the grouping policy.
         titles = [panel.objmodel[uuid].title for uuid in action.output_uuids]
         assert titles == [obj.title for obj in objects]
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+def test_stack_inspection_uses_worker_and_can_cancel(tmp_path, cancel: bool) -> None:
+    """Inspect off the GUI thread; cancelling skips all reads in the batch."""
+    files = [save_tiff(tmp_path / f"{name}.tif", 4) for name in ("a", "b")]
+    inspect = panel_image.inspect_image_stacks
+    inspected = []
+
+    def record(filenames, worker=None):
+        inspected.append(QC.QThread.currentThread())
+        if worker is None:
+            return inspect(filenames)
+        if cancel:
+            worker.cancel()
+        return inspect(filenames, worker=worker)
+
+    with (
+        datalab_test_app_context() as win,
+        patch.object(panel_image, "inspect_image_stacks", record),
+    ):
+        objects = win.imagepanel.load_from_files(
+            files, param=ImageStackImportParam.create(1)
+        )
+        assert (
+            len(inspected) == 1 and inspected[0] != QW.QApplication.instance().thread()
+        )
+        assert [obj.title for obj in objects] == (
+            [] if cancel else ["a.tif 01", "b.tif 01"]
+        )
 
 
 @pytest.mark.parametrize("enabled", [True, False])

@@ -3324,16 +3324,17 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
     def __load_from_file(
         self,
         filename: str,
-        create_group: bool = True,
+        create_group: bool | None = True,
         add_objects: bool = True,
         import_param: gds.DataSet | None = None,
-    ) -> list[SignalObj] | list[ImageObj]:
+    ) -> list[TypeObj]:
         """Open and return objects from file, optionally adding them to DataLab.
 
         Args:
             filename: file name
             create_group: if True, create a new group if more than one object is loaded.
              Defaults to True. If False, all objects are added to the current group.
+             If None, use the panel's policy for the objects read.
             add_objects: if True, add objects to the panel. Defaults to True.
             import_param: Optional format-specific import parameters.
 
@@ -3368,7 +3369,11 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
                 # reset it to a new UUID to avoid conflicts (e.g. HDF5 file)
                 set_uuid(obj)
             group = None
-            if len(objs) > 1 and create_group:
+            if len(objs) > 1 and (
+                create_group
+                if create_group is not None
+                else self.groups_file_objects(filename, objs)
+            ):
                 group = self.add_group(osp.basename(filename))
             try:
                 self._add_objects(
@@ -3384,17 +3389,18 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
             raise FileLoadCanceledError(objs)
         return objs
 
-    def groups_file_objects(self, filename: str) -> bool:
+    def groups_file_objects(self, filename: str, objects: Sequence[TypeObj]) -> bool:
         """Return True if the objects read from a file are grouped by default.
 
         Args:
             filename: File name.
+            objects: Objects read from the file.
 
         Returns:
             False: objects are added to the current group unless a group is
             requested.
         """
-        del filename
+        del filename, objects
         return False
 
     def edit_import_parameters(
@@ -3734,17 +3740,13 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
         """
         result = FilesLoadResult([], [], [])
         for filename, import_param in prepared_pairs:
-            if create_group is None:
-                group = self.groups_file_objects(filename)
-            else:
-                group = create_group
             new_objs: list[TypeObj] = []
             with qt_try_loadsave_file(self.parentWidget(), filename, "load"):
                 Conf.base_dir.set(filename)
                 try:
                     new_objs = self.__load_from_file(
                         filename,
-                        create_group=group,
+                        create_group=create_group,
                         add_objects=add_objects,
                         import_param=import_param,
                     )
