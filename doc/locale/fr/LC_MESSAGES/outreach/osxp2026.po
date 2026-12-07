@@ -77,14 +77,14 @@ msgstr "Conférence en français (20 minutes)"
 msgid "Key Messages"
 msgstr "Messages clés"
 
-msgid "**One principle, two editions.** The whole DataLab platform is local-first. The desktop edition can be installed and administered offline, and already includes an AI assistant; the Web edition offers another trade-off, with nothing to install on the computer, which makes it easier to deploy."
-msgstr "**Un principe, deux éditions.** Toute la plateforme DataLab est local-first. L'édition desktop s'installe et s'administre hors ligne, et intègre déjà un assistant IA ; l'édition Web offre un autre compromis, sans installation sur le poste, qui en facilite le déploiement."
+msgid "**Local-first, even in the browser.** Your data stays on your computer unless you decide otherwise. The whole DataLab platform follows this principle: the desktop edition can be installed and administered offline, and already includes an AI assistant; the Web edition offers another trade-off, with nothing to install on the computer, which makes it easier to deploy."
+msgstr "**Local-first, même dans le navigateur.** Vos données ne quittent le poste que si vous le décidez. Toute la plateforme DataLab suit ce principe : l'édition desktop s'installe et s'administre hors ligne, et intègre déjà un assistant IA ; l'édition Web offre un autre compromis, sans installation sur le poste, qui en facilite le déploiement."
 
-msgid "**The same validated engine, in the browser.** Sigima, the computation library of DataLab, runs unchanged in WebAssembly, with validated functions and recorded provenance."
-msgstr "**Le même moteur validé, dans le navigateur.** Sigima, la bibliothèque de calcul de DataLab, fonctionne telle quelle en WebAssembly, avec des fonctions validées et une provenance enregistrée."
+msgid "**A decoupled, validated and traceable engine.** The same on the desktop and in the browser: Sigima, the computation library of DataLab, is independent of the user interface and runs unchanged in WebAssembly, with validated functions and recorded provenance."
+msgstr "**Un moteur découplé, validé et traçable.** Le même, sur le poste et dans le navigateur : Sigima, la bibliothèque de calcul de DataLab, est indépendante de l'interface utilisateur et fonctionne telle quelle en WebAssembly, avec des fonctions validées et une provenance enregistrée."
 
-msgid "**The agent proposes, the human decides.** AI assistants orchestrate; DataLab computes with validated functions and shows every step. Expressing the need, validating and taking responsibility for the results remain human tasks."
-msgstr "**L'agent propose, l'humain dispose.** Les assistants IA orchestrent ; DataLab calcule avec des fonctions validées et montre chaque étape. Exprimer le besoin, valider et assumer les résultats restent des tâches humaines."
+msgid "**DataLab, a station for supervising AI.** AI orchestrates; DataLab computes with validated functions and shows every step; the human expresses the need, validates and takes responsibility for the results."
+msgstr "**DataLab, poste de supervision de l'IA.** L'IA orchestre ; DataLab calcule avec des fonctions validées et montre chaque étape ; l'humain exprime le besoin, valide et assume les résultats."
 
 msgid "Slides and Videos"
 msgstr "Diapos et vidéos"
