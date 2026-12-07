@@ -43,13 +43,13 @@ ROI are taken into account almost in all computing features in DataLab:
 
 The "ROI" menu allows you to:
 
-- "Edit graphically" |edit_roi|: open a dialog box to manage ROI associated with the selected signal (add, remove, move, resize, etc.). The ROI definition dialog is exactly the same as ROI extraction (see below): the ROI is defined by moving the position and adjusting the width of an horizontal range.
+- "Edit graphically" |edit_roi|: add, remove, move or resize signal ROIs. Drag the center line of a segment defined in sample indices: on confirmation it snaps to the nearest sample and keeps its sample count, even at the ends of the signal. Drag an endpoint marker instead to resize it. For a single sample, drag the line away from the marker to move it.
 
 .. figure:: /images/shots/s_roi_editor.png
 
     A signal with an ROI.
 
-- "Edit numerically": open a dialog box to edit the parameters of the selected ROIs numerically (i.e. using a simple form). This allows you to define or modify ROIs based on numerical values.
+- "Edit numerically": edit the ROI bounds in physical coordinates. An unchanged field keeps its exact stored value, even if the form shows a rounded value. Accepting the form without edits also preserves ROIs defined in sample indices.
 
 - "Extract" |signal_roi|: extract the defined ROI from the selected signals. This will create a new signal for each ROI (or a single signal, if the "Extract all ROIs into a single signal" option is selected in the dialog), with the same metadata as the original signal, but with the data corresponding to the ROI only. The new signals will be added to the current workspace.
 

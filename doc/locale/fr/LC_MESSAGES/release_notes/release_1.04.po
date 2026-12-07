@@ -26,6 +26,9 @@ msgstr "**DataLab-Platform** :"
 msgid "Sigima ≥ 1.4.2 is required to preserve fractional values when normalizing integer images."
 msgstr "Sigima ≥ 1.4.2 est requis pour préserver les valeurs fractionnaires lors de la normalisation des images entières."
 
+msgid "SigimaX ≥ 1.1.2 is required to move signal ROIs without losing samples in the graphical editor."
+msgstr "SigimaX ≥ 1.1.2 est requis pour déplacer les ROI de signal sans perdre d'échantillons dans l'éditeur graphique."
+
 msgid "PyQt5 ≥ 5.15.10 is required for GUI and standalone builds: earlier releases crash when starting DataLab with Python 3.14 on Linux."
 msgstr "PyQt5 ≥ 5.15.10 est requis pour les versions avec interface graphique et autonomes : les versions antérieures provoquent un plantage au démarrage de DataLab avec Python 3.14 sous Linux."
 
@@ -46,6 +49,9 @@ msgstr "Setuptools ≥ 77.0.3 est requis pour construire le paquet avec ses mét
 
 msgid "🛠️ Bug Fixes since version 1.4.1"
 msgstr "🛠️ Corrections de bugs depuis la version 1.4.1"
+
+msgid "**Signal ROIs**: confirming a numerical edit keeps untouched bounds at their exact values, even when the form rounds them for display. Confirming without edits or after dragging an index-based segment no longer converts it to physical coordinates (fixes [Issue #602](https://github.com/DataLab-Platform/DataLab/issues/602))."
+msgstr "**ROI de signal** : à la validation d'une édition numérique, les bornes non modifiées gardent leur valeur exacte, même si le formulaire les arrondit à l'affichage. Valider sans modification ou après avoir déplacé un segment défini en indices ne le convertit plus en coordonnées physiques (corrige [l'issue #602](https://github.com/DataLab-Platform/DataLab/issues/602))."
 
 msgid "**Web API**: the server now starts with the declared FastAPI minimum (0.110.0), instead of failing with \"Status code 204 must not have a response body\" (fixes [Issue #600](https://github.com/DataLab-Platform/DataLab/issues/600))."
 msgstr "**API Web** : le serveur démarre désormais avec la version minimale déclarée de FastAPI (0.110.0), au lieu d'échouer avec « Status code 204 must not have a response body » (corrige [l'issue #600](https://github.com/DataLab-Platform/DataLab/issues/600))."

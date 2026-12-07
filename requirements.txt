@@ -5,7 +5,7 @@ PyQt5 >= 5.15.10
 PyWavelets >= 1.2, < 2.0
 SciPy >= 1.10.1, < 1.19
 Sigima >= 1.4.2
-SigimaX >= 1.1.1
+SigimaX >= 1.1.2
 babel
 build
 datalab-capsule >= 0.2.0, < 0.3

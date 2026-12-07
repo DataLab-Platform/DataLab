@@ -3991,6 +3991,44 @@ class BaseProcessor(QC.QObject, Generic[TypeROI, TypeROIParam]):
             payload=roi,
         )
 
+    def _edit_roi_parameters(
+        self, obj: TypeObj, roi: TypeROI, *, graphical: bool
+    ) -> TypeROI | None:
+        """Return the ROI accepted in the parameter form, or None on cancel."""
+        params = roi.to_params(obj)
+        if not graphical:
+            for param in params:
+                if isinstance(obj, SignalObj):
+                    coordutils.round_signal_roi_param(obj, param)
+                else:
+                    coordutils.round_image_roi_param(obj, param)
+        if isinstance(obj, SignalObj):
+            displayed = [(p.xmin, p.xmax, p.title) for p in params]
+        if not (graphical and (env.execenv.unattended or roi.is_empty())):
+            group = gds.DataSetGroup(params, title=_("Regions of Interest"))
+            if not group.edit(parent=self.mainwindow):
+                return None
+        if not isinstance(obj, SignalObj):
+            return roi.__class__.from_params(obj, params)
+        if displayed == [(p.xmin, p.xmax, p.title) for p in params]:
+            return roi
+
+        edited = copy.deepcopy(roi)
+        for i, (param, (xmin, xmax, title)) in enumerate(zip(params, displayed)):
+            segment = edited[i]
+            if (param.xmin, param.xmax) != (xmin, xmax):
+                # Only edited fields are new physical coordinates. An untouched
+                # field may display a rounded value right next to a sample.
+                exact_min, exact_max = segment.get_physical_coords(obj)
+                if param.xmin == xmin:
+                    param.xmin = exact_min
+                if param.xmax == xmax:
+                    param.xmax = exact_max
+                edited[i] = param.to_single_roi(obj)
+            elif param.title != title:
+                segment.title = param.title
+        return edited
+
     def edit_roi_graphically(
         self, mode: Literal["apply", "extract", "define"] = "apply"
     ) -> TypeROI | None:
@@ -4018,14 +4056,11 @@ class BaseProcessor(QC.QObject, Generic[TypeROI, TypeROIParam]):
         edited_roi, modified = results
         objs = self.panel.objview.get_sel_objects(include_groups=True)
         obj = objs[-1]
-        params = edited_roi.to_params(obj)
-        group = gds.DataSetGroup(params, title=_("Regions of Interest"))
-        if (
-            env.execenv.unattended  # Unattended mode (automated unit tests)
-            or edited_roi.is_empty()  # No ROI has been defined
-            or group.edit(parent=self.mainwindow)  # ROI dialog has been accepted
-        ):
-            if modified:
+        confirmed_roi = self._edit_roi_parameters(obj, edited_roi, graphical=True)
+        if confirmed_roi is not None:
+            if modified or (
+                isinstance(obj, SignalObj) and confirmed_roi is not edited_roi
+            ):
                 # If ROI has been modified, save ROI (not in "extract" mode)
                 if edited_roi.is_empty() and mode != "define":
                     # If ROI is empty, remove it from all selected objects
@@ -4040,7 +4075,7 @@ class BaseProcessor(QC.QObject, Generic[TypeROI, TypeROIParam]):
                         _("Edit regions of interest graphically"), objs, None
                     )
                 else:
-                    edited_roi = edited_roi.__class__.from_params(obj, params)
+                    edited_roi = confirmed_roi
                     if mode == "apply":
                         # Apply ROI to all selected objects
                         for obj_i in objs:
@@ -4071,16 +4106,8 @@ class BaseProcessor(QC.QObject, Generic[TypeROI, TypeROIParam]):
         """
         obj = self.panel.objview.get_sel_objects()[0]
         assert obj.roi is not None, _("No ROI selected for editing.")
-        params = obj.roi.to_params(obj)
-        # Round coordinates to appropriate precision before displaying
-        for param in params:
-            if isinstance(obj, SignalObj):
-                coordutils.round_signal_roi_param(obj, param)
-            elif isinstance(obj, ImageObj):
-                coordutils.round_image_roi_param(obj, param)
-        group = gds.DataSetGroup(params, title=_("Regions of Interest"))
-        if group.edit(parent=self.mainwindow):
-            edited_roi = obj.roi.__class__.from_params(obj, params)
+        edited_roi = self._edit_roi_parameters(obj, obj.roi, graphical=False)
+        if edited_roi is not None and edited_roi is not obj.roi:
             obj.roi = edited_roi
             self._record_roi_mutation(
                 _("Edit regions of interest numerically"), [obj], edited_roi
