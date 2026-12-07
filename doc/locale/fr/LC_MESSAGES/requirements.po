@@ -61,7 +61,7 @@ msgstr "Moteur de calcul scientifique pour signaux 1D et images 2D, faisant part
 msgid "SigimaX"
 msgstr ""
 
-msgid ">= 1.1.1"
+msgid ">= 1.1.2"
 msgstr ""
 
 msgid "Reusable GUI components and application utilities, part of the DataLab platform for signal and image processing"

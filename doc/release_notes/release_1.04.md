@@ -6,6 +6,7 @@
 
 * **DataLab-Platform**:
   * Sigima ≥ 1.4.2 is required to preserve fractional values when normalizing integer images.
+  * SigimaX ≥ 1.1.2 is required to move signal ROIs without losing samples in the graphical editor.
 * **Third-party**:
   * PyQt5 ≥ 5.15.10 is required for GUI and standalone builds: earlier releases crash when starting DataLab with Python 3.14 on Linux.
   * opencv-python-headless ≥ 4.10.0.84 is required for its wheels to support NumPy 2; earlier wheels fail to import with NumPy 2.
@@ -16,6 +17,7 @@
 
 ### 🛠️ Bug Fixes since version 1.4.1 ###
 
+* **Signal ROIs**: confirming a numerical edit keeps untouched bounds at their exact values, even when the form rounds them for display. Confirming without edits or after dragging an index-based segment no longer converts it to physical coordinates (fixes [Issue #602](https://github.com/DataLab-Platform/DataLab/issues/602)).
 * **Web API**: the server now starts with the declared FastAPI minimum (0.110.0), instead of failing with "Status code 204 must not have a response body" (fixes [Issue #600](https://github.com/DataLab-Platform/DataLab/issues/600)).
 * **Long macros on Windows**: macros larger than the Windows command-line limit now run in both the Python and standalone versions. Python errors in a macro point to its title and the line in the editor (fixes [Issue #588](https://github.com/DataLab-Platform/DataLab/issues/588)).
 * **Image normalization (⚠️ results change)**: Normalizing an integer image by its maximum or amplitude no longer discards fractional pixel values. The result is now a floating-point image; normalization by a zero maximum or a zero sum is refused explicitly instead of producing non-finite values. Previously recorded image normalization calls are refused at replay, while existing stored images are unchanged (fixes [Sigima Issue #148](https://github.com/DataLab-Platform/Sigima/issues/148) and [Sigima Issue #150](https://github.com/DataLab-Platform/Sigima/issues/150)).
