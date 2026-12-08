@@ -17,10 +17,10 @@ The `datalab-platform` package requires the following Python modules:
       - >= 2.12.1
       - Curve and image plotting tools for Python/Qt applications
     * - Sigima
-      - >= 1.4.0
+      - >= 1.4.2
       - Scientific computing engine for 1D signals and 2D images, part of the DataLab open-source platform.
     * - SigimaX
-      - >= 1.1.0
+      - >= 1.1.2
       - Reusable GUI components and application utilities, part of the DataLab platform for signal and image processing
     * - datalab-capsule
       - >= 0.2.0, < 0.3
@@ -41,13 +41,15 @@ The `datalab-platform` package requires the following Python modules:
       - >= 1.2, < 2.0
       - PyWavelets, wavelet transform module
     * - psutil
-      - >= 5.8
+      - >= 5.9.0
       - Cross-platform lib for process and system monitoring.
     * - packaging
       - >= 21.3
       - Core utilities for Python packages
     * - pip
-      - >= 22.2
+      - >= 22.2 (python_version < '3.12'), >= 23.1.2
+        (python_version >= '3.12' and python_version < '3.14'), >= 25.2
+        (python_version >= '3.14')
       - The PyPA recommended tool for installing Python packages.
     * - jedi
       - >= 0.18.2
@@ -59,7 +61,7 @@ The `datalab-platform` package requires the following Python modules:
       - >= 0.27.0
       - 
     * - pydantic
-      - >= 2.0
+      - >= 2.0.2
       - Data validation using Python type hints
 
 Optional modules for GUI support (Qt):
@@ -72,7 +74,7 @@ Optional modules for GUI support (Qt):
       - Version
       - Summary
     * - PyQt5
-      - >= 5.15.6
+      - >= 5.15.10
       - Python bindings for the Qt cross platform application toolkit
 
 Optional modules for development:

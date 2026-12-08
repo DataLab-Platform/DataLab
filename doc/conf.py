@@ -225,18 +225,14 @@ html_show_sourcelink = False
 templates_path = ["_templates"]
 if "language=fr" in sys.argv:
     ann = (
-        "Retrouvez DataLab sur le stand CODRA à "
-        "<a href='https://datalab-platform.com/fr/outreach/compute2026.html'>"
-        "Compute! Paris 2026</a> (25–26 novembre) et en conférence à "
+        "Retrouvez DataLab en conférence à "
         "<a href='https://datalab-platform.com/fr/outreach/osxp2026.html'>"
         "OSXP 2026</a> (9 décembre)."
     )
     catalog_link_name = "Catalogue de plugins"
 else:
     ann = (
-        "Meet DataLab at the CODRA booth at "
-        "<a href='https://datalab-platform.com/en/outreach/compute2026.html'>"
-        "Compute! Paris 2026</a> (November 25–26) and at the "
+        "Meet DataLab at the "
         "<a href='https://datalab-platform.com/en/outreach/osxp2026.html'>"
         "OSXP 2026 talk</a> (December 9)."
     )

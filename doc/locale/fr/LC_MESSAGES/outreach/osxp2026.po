@@ -3,7 +3,6 @@
 #
 msgid ""
 msgstr ""
-"Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -17,14 +16,27 @@ msgstr "DataLab, DataLab Web, Open Source Experience, OSXP, 2026, Paris, assista
 msgid "Open Source Experience 2026"
 msgstr ""
 
+#, python-format
 msgid "Pierre Raybaut will present **DataLab Web: open source scientific platform with a local AI assistant, 100% in-browser** at `Open Source Experience 2026 <https://www.opensource-experience.com/fr/programme-2026>`_."
 msgstr "Pierre Raybaut présentera **DataLab Web : plateforme scientifique open source avec Assistant IA local, 100 % navigateur** à `Open Source Experience 2026 <https://www.opensource-experience.com/fr/programme-2026>`_."
 
 msgid "The talk will include demonstrations of DataLab Web and its AI assistant, as well as feedback on practical constraints and NLnet funding."
 msgstr "La conférence comprendra des démonstrations de DataLab Web et de son assistant IA, ainsi qu'un retour d'expérience sur les contraintes pratiques et le financement NLnet."
 
-msgid "**Event Details**"
-msgstr "**Détails de l'événement**"
+msgid "Try DataLab Web"
+msgstr "Essayer DataLab Web"
+
+msgid "DataLab Web runs entirely in your web browser, with nothing to install: your files are opened and processed on your computer. It is designed for a computer screen: open it on a desktop or laptop computer rather than on a phone."
+msgstr "DataLab Web fonctionne entièrement dans votre navigateur, sans rien installer : vos fichiers sont ouverts et traités sur votre ordinateur. Il est conçu pour un écran d'ordinateur : ouvrez-le sur un ordinateur fixe ou portable plutôt que sur un téléphone."
+
+msgid "`DataLab Web <https://datalab-platform.com/web/>`_: the application"
+msgstr "`DataLab Web <https://datalab-platform.com/web/>`_ : l'application"
+
+msgid "`DataLab Web showcase <https://datalab-platform.com/web-showcase/>`_: self-running demos with captions, from which most demonstrations of the talk are taken"
+msgstr "`Vitrine de DataLab Web <https://datalab-platform.com/web-showcase/>`_ : des démonstrations légendées qui se déroulent seules ; la plupart de celles de la conférence en sont tirées"
+
+msgid "Event Details"
+msgstr "Détails de l'événement"
 
 msgid "Date"
 msgstr "Date"
@@ -61,3 +73,21 @@ msgstr "Format"
 
 msgid "Talk in French (20 minutes)"
 msgstr "Conférence en français (20 minutes)"
+
+msgid "Key Messages"
+msgstr "Messages clés"
+
+msgid "**Local-first, even in the browser.** Your data stays on your computer unless you decide otherwise. The whole DataLab platform follows this principle: the desktop edition can be installed and administered offline, and already includes an AI assistant; the Web edition offers another trade-off, with nothing to install on the computer, which makes it easier to deploy."
+msgstr "**Local-first, même dans le navigateur.** Vos données ne quittent le poste que si vous le décidez. Toute la plateforme DataLab suit ce principe : l'édition desktop s'installe et s'administre hors ligne, et intègre déjà un assistant IA ; l'édition Web offre un autre compromis, sans installation sur le poste, qui en facilite le déploiement."
+
+msgid "**A decoupled, validated and traceable engine.** The same on the desktop and in the browser: Sigima, the computation library of DataLab, is independent of the user interface and runs unchanged in WebAssembly, with validated functions and recorded provenance."
+msgstr "**Un moteur découplé, validé et traçable.** Le même, sur le poste et dans le navigateur : Sigima, la bibliothèque de calcul de DataLab, est indépendante de l'interface utilisateur et fonctionne telle quelle en WebAssembly, avec des fonctions validées et une provenance enregistrée."
+
+msgid "**DataLab, a station for supervising AI.** AI orchestrates; DataLab computes with validated functions and shows every step; the human expresses the need, validates and takes responsibility for the results."
+msgstr "**DataLab, poste de supervision de l'IA.** L'IA orchestre ; DataLab calcule avec des fonctions validées et montre chaque étape ; l'humain exprime le besoin, valide et assume les résultats."
+
+msgid "Slides and Videos"
+msgstr "Diapos et vidéos"
+
+msgid "The slides and the videos of the demonstrations will be published on this page after the talk."
+msgstr "Les diapos et les vidéos des démonstrations seront publiées sur cette page après la conférence."
