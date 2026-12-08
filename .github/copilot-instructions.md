@@ -778,8 +778,8 @@ Every new release entry in the release notes must include a dedicated **`### Req
 
 Distinguish three categories of dependencies:
 
-1. **DataLab-Platform** (`datalab-platform` ecosystem packages): `Sigima` (≥ 1.4.0), `SigimaX` (≥ 1.1.0), `datalab-capsule` (≥ 0.2.0, < 0.3)
-2. **PlotPyStack**: `guidata` (≥ 3.17.2), `PlotPy` (≥ 2.12.1), `PythonQwt`
+1. **DataLab-Platform** (`datalab-platform` ecosystem packages): `Sigima` (≥ 1.4.2), `SigimaX` (≥ 1.1.1), `datalab-capsule` (≥ 0.2.0, < 0.3)
+2. **PlotPyStack**: `guidata` (≥ 3.17.3), `PlotPy` (≥ 2.12.1), `PythonQwt`
 3. **Third-party** (and Python runtime): `Python` (`requires-python`), `NumPy`, `SciPy`, `scikit-image`, `pandas`, `PyWavelets`, `psutil`, `packaging`, `pip`, `jedi`, `fastapi`, `uvicorn`, `pydantic`, `opencv-python-headless`, `PyQt5`, `pyinstaller`, etc.
 
 **Rules**:
@@ -791,9 +791,9 @@ Distinguish three categories of dependencies:
 ### Requirements ###
 
 * **DataLab-Platform**:
-  * Sigima ≥ 1.4.0, SigimaX ≥ 1.1.0 and DataLab-Capsule ≥ 0.2.0 (< 0.3) are required.
+  * Sigima ≥ 1.4.2, SigimaX ≥ 1.1.1 and DataLab-Capsule ≥ 0.2.0 (< 0.3) are required.
 * **PlotPyStack**:
-  * guidata ≥ 3.17.2 is required: it gives every window a title bar following the color theme on Windows, including the windows of plugins.
+  * guidata ≥ 3.17.3 is required: it gives every window a title bar following the color theme on Windows, including the windows of plugins.
   * PlotPy ≥ 2.12.1 is required: it provides SVG icons and faster image interactions.
 * **Third-party**:
   * Python ≥ 3.10 is now required for the Python package and newly generated plugin projects.

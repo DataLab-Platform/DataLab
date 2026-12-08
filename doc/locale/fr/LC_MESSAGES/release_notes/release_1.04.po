@@ -14,11 +14,71 @@ msgstr ""
 msgid "Version 1.4"
 msgstr "Version 1.4"
 
-msgid "DataLab Version 1.4.1"
-msgstr "DataLab Version 1.4.1"
+msgid "DataLab Version 1.4.2"
+msgstr "DataLab Version 1.4.2"
 
 msgid "Requirements"
 msgstr "Prérequis"
+
+msgid "**DataLab-Platform**:"
+msgstr "**DataLab-Platform** :"
+
+msgid "Sigima ≥ 1.4.2 is required to preserve fractional values when normalizing integer images."
+msgstr "Sigima ≥ 1.4.2 est requis pour préserver les valeurs fractionnaires lors de la normalisation des images entières."
+
+msgid "SigimaX ≥ 1.1.2 is required to move signal ROIs without losing samples in the graphical editor."
+msgstr "SigimaX ≥ 1.1.2 est requis pour déplacer les ROI de signal sans perdre d'échantillons dans l'éditeur graphique."
+
+msgid "PyQt5 ≥ 5.15.10 is required for GUI and standalone builds: earlier releases crash when starting DataLab with Python 3.14 on Linux."
+msgstr "PyQt5 ≥ 5.15.10 est requis pour les versions avec interface graphique et autonomes : les versions antérieures provoquent un plantage au démarrage de DataLab avec Python 3.14 sous Linux."
+
+msgid "opencv-python-headless ≥ 4.10.0.84 is required for its wheels to support NumPy 2; earlier wheels fail to import with NumPy 2."
+msgstr "opencv-python-headless ≥ 4.10.0.84 est requis pour que ses wheels prennent en charge NumPy 2 ; les versions antérieures ne peuvent pas être importées avec NumPy 2."
+
+msgid "pip ≥ 22.2 is required with Python < 3.12, ≥ 23.1.2 with Python 3.12–3.13, and ≥ 25.2 with Python ≥ 3.14."
+msgstr "pip ≥ 22.2 est requis avec Python < 3.12, ≥ 23.1.2 avec Python 3.12–3.13 et ≥ 25.2 avec Python ≥ 3.14."
+
+msgid "psutil ≥ 5.9.0 provides prebuilt wheels for CPython 3.10 on Linux and Windows x86-64, avoiding source builds on these platforms."
+msgstr "psutil ≥ 5.9.0 fournit des wheels précompilées pour CPython 3.10 sous Linux et Windows x86-64, ce qui évite de compiler le paquet sur ces plateformes."
+
+msgid "Pydantic ≥ 2.0.2 is required by FastAPI ≥ 0.110.0, which excludes versions 2.0.0 and 2.0.1."
+msgstr "Pydantic ≥ 2.0.2 est requis par FastAPI ≥ 0.110.0, qui exclut les versions 2.0.0 et 2.0.1."
+
+msgid "Setuptools ≥ 77.0.3 is required to build the package with its PEP 639 license metadata (fixes [Issue #600](https://github.com/DataLab-Platform/DataLab/issues/600))."
+msgstr "Setuptools ≥ 77.0.3 est requis pour construire le paquet avec ses métadonnées de licence PEP 639 (corrige [l'issue #600](https://github.com/DataLab-Platform/DataLab/issues/600))."
+
+msgid "🛠️ Bug Fixes since version 1.4.1"
+msgstr "🛠️ Corrections de bugs depuis la version 1.4.1"
+
+msgid "**Signal ROIs**: confirming a numerical edit keeps untouched bounds at their exact values, even when the form rounds them for display. Confirming without edits or after dragging an index-based segment no longer converts it to physical coordinates (fixes [Issue #602](https://github.com/DataLab-Platform/DataLab/issues/602))."
+msgstr "**ROI de signal** : à la validation d'une édition numérique, les bornes non modifiées gardent leur valeur exacte, même si le formulaire les arrondit à l'affichage. Valider sans modification ou après avoir déplacé un segment défini en indices ne le convertit plus en coordonnées physiques (corrige [l'issue #602](https://github.com/DataLab-Platform/DataLab/issues/602))."
+
+msgid "**Web API**: the server now starts with the declared FastAPI minimum (0.110.0), instead of failing with \"Status code 204 must not have a response body\" (fixes [Issue #600](https://github.com/DataLab-Platform/DataLab/issues/600))."
+msgstr "**API Web** : le serveur démarre désormais avec la version minimale déclarée de FastAPI (0.110.0), au lieu d'échouer avec « Status code 204 must not have a response body » (corrige [l'issue #600](https://github.com/DataLab-Platform/DataLab/issues/600))."
+
+msgid "**Long macros on Windows**: macros larger than the Windows command-line limit now run in both the Python and standalone versions. Python errors in a macro point to its title and the line in the editor (fixes [Issue #588](https://github.com/DataLab-Platform/DataLab/issues/588))."
+msgstr "**Macros longues sous Windows** : les macros qui dépassent la limite de longueur de la ligne de commande Windows s'exécutent désormais dans la version Python comme dans la version autonome. En cas d'erreur Python, la console indique le titre de la macro et la ligne dans l'éditeur (corrige [l'issue #588](https://github.com/DataLab-Platform/DataLab/issues/588))."
+
+msgid "**Image normalization (⚠️ results change)**: Normalizing an integer image by its maximum or amplitude no longer discards fractional pixel values. The result is now a floating-point image; normalization by a zero maximum or a zero sum is refused explicitly instead of producing non-finite values. Previously recorded image normalization calls are refused at replay, while existing stored images are unchanged (fixes [Sigima Issue #148](https://github.com/DataLab-Platform/Sigima/issues/148) and [Sigima Issue #150](https://github.com/DataLab-Platform/Sigima/issues/150))."
+msgstr "**Normalisation des images (⚠️ résultats modifiés)** : la normalisation d'une image entière par son maximum ou son amplitude ne supprime plus les valeurs fractionnaires des pixels. Le résultat est désormais une image à virgule flottante ; la normalisation par un maximum nul ou par une somme nulle est explicitement refusée au lieu de produire des valeurs non finies. Les appels de normalisation d'image enregistrés précédemment sont refusés lors d'un rejeu, tandis que les images déjà enregistrées sont inchangées (corrige [l'issue Sigima #148](https://github.com/DataLab-Platform/Sigima/issues/148) et [l'issue Sigima #150](https://github.com/DataLab-Platform/Sigima/issues/150))."
+
+msgid "**2D peak detection (⚠️ results change)**: with Sigima 1.4.2 or later, **Analysis > 2D peak detection** no longer reduces several distinct peaks to one when they are close to each other, which could prevent the creation of regions of interest, and keeps the strongest of two peaks closer than the neighborhood size instead of the first one of the image rows, e.g. the main peak instead of a weak satellite. Previously recorded calls of this analysis are refused at replay (fixes [Sigima Issue #141](https://github.com/DataLab-Platform/Sigima/issues/141))."
+msgstr "**Détection de pics 2D (⚠️ résultats modifiés)** : avec Sigima 1.4.2 ou ultérieur, **Analyse > Détection de pics 2D** ne réduit plus à un seul plusieurs pics distincts proches les uns des autres, ce qui pouvait empêcher la création de régions d'intérêt, et conserve le plus intense de deux pics plus proches que la taille du voisinage au lieu du premier dans l'ordre des lignes de l'image, par exemple le pic principal au lieu d'un satellite faible. Les appels de cette analyse enregistrés précédemment sont refusés lors d'un rejeu (corrige [l'issue Sigima #141](https://github.com/DataLab-Platform/Sigima/issues/141))."
+
+msgid "**Provenance**: the **Provenance** tab was hidden for the results of application methods (plugin recipes, e.g. \"Dark current and hot pixels\"), so their origin could not be consulted. It now shows the method, its plugin, its parameters, its inputs and its other results, with links to go to these objects; when a processing is applied to such a result, its provenance leads back to the method (fixes [Issue #579](https://github.com/DataLab-Platform/DataLab/issues/579))."
+msgstr "**Provenance** : l'onglet **Provenance** était masqué pour les résultats des méthodes d'application (recettes de plugins, par exemple « Dark current and hot pixels »), si bien que leur origine ne pouvait pas être consultée. Il affiche désormais la méthode, son plugin, ses paramètres, ses entrées et ses autres résultats, avec des liens pour aller à ces objets ; lorsqu'un traitement est appliqué à un tel résultat, sa provenance remonte jusqu'à la méthode (corrige [l'issue #579](https://github.com/DataLab-Platform/DataLab/issues/579))."
+
+msgid "**Macros**: running a macro could fail with a `TypeError` in the console, which hid why the macro had not started, e.g. with the standalone version on Windows. A macro whose start takes more than 3 seconds, e.g. while an antivirus scans the standalone version, is no longer considered as failed, and the user interface no longer freezes while it starts. When a macro really cannot start, an error message now gives the cause reported by the system and the Python interpreter used (fixes [Issue #587](https://github.com/DataLab-Platform/DataLab/issues/587))."
+msgstr "**Macros** : l'exécution d'une macro pouvait échouer avec une erreur `TypeError` dans la console, qui masquait la raison pour laquelle la macro n'avait pas démarré, par exemple avec la version autonome sous Windows. Une macro dont le démarrage dure plus de 3 secondes, par exemple pendant l'analyse de la version autonome par un antivirus, n'est plus considérée comme en échec, et l'interface ne se fige plus pendant son démarrage. Lorsqu'une macro ne peut vraiment pas démarrer, un message d'erreur indique désormais la cause signalée par le système et l'interpréteur Python utilisé (corrige [l'issue #587](https://github.com/DataLab-Platform/DataLab/issues/587))."
+
+msgid "**Internal console**: selecting several objects from the internal console, e.g. with `dl.select_objects([1, 2, 3])`, kept only the last one selected, whereas the same call from a macro selected them all. Every console command now keeps the selection of objects or groups, and the current object (fixes [Issue #592](https://github.com/DataLab-Platform/DataLab/issues/592))."
+msgstr "**Console interne** : la sélection de plusieurs objets depuis la console interne, par exemple avec `dl.select_objects([1, 2, 3])`, ne conservait que le dernier objet sélectionné, alors que le même appel depuis une macro les sélectionnait tous. Chaque commande de la console conserve désormais la sélection d'objets ou de groupes, ainsi que l'objet courant (corrige [l'issue #592](https://github.com/DataLab-Platform/DataLab/issues/592))."
+
+msgid "**Macro editor**: Tab and Enter now insert the highlighted completion instead of indenting or starting a new line. Typing `.` after an object lists its members, and typing `(` after a function or method name shows its signature when available (fixes [Issue #596](https://github.com/DataLab-Platform/DataLab/issues/596))."
+msgstr "**Éditeur de macros** : les touches Tab et Entrée insèrent désormais la suggestion sélectionnée au lieu d'ajouter une tabulation ou un saut de ligne. Saisir `.` après un objet affiche ses attributs et ses méthodes ; saisir `(` après le nom d'une fonction ou d'une méthode affiche sa signature si elle est disponible (corrige [l'issue #596](https://github.com/DataLab-Platform/DataLab/issues/596))."
+
+msgid "DataLab Version 1.4.1"
+msgstr "DataLab Version 1.4.1"
 
 msgid "Runtime requirements are unchanged since version 1.4.0."
 msgstr "Les prérequis d'exécution sont inchangés depuis la version 1.4.0."
@@ -157,9 +217,6 @@ msgstr "**Outils des plugins** : un plugin peut déclarer un outil avec `menu=Fa
 
 msgid "DataLab Version 1.4.0"
 msgstr "DataLab Version 1.4.0"
-
-msgid "**DataLab-Platform**:"
-msgstr "**DataLab-Platform** :"
 
 msgid "Sigima 1.4.0 or later is required: it provides operation contracts and replay qualification, RAW image import, format-aware image export, portable annotations, experimental-source metadata, NPZ object serialization and pixel-center ROI rules."
 msgstr "Sigima 1.4.0 ou ultérieur est requis : il fournit les contrats d'opération et la qualification de rejeu, l'import d'images RAW, l'export d'images adapté au format, les annotations portables, les métadonnées d'origine expérimentale, la sérialisation d'objets au format NPZ et les règles de sélection par centre de pixel des ROI."
