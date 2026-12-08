@@ -243,6 +243,13 @@ The Common sub-tab contains settings that apply to all visualizations:
     deleted with the "Remove" action of the "Edit" menu, or with the
     :kbd:`Delete` key.
 
+**Show object numbers in lists**
+    When enabled (default), the signal and image lists show the number of each
+    signal or image (counted across groups) and of each group (``G1``, ``G2``,
+    ...) at the left of its title (see :ref:`overview`). These numbers are the
+    ones used to get objects from the internal console (e.g. ``dl[3]``), macros
+    and remote clients.
+
 Signals
 ^^^^^^^
 

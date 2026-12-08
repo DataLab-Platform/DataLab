@@ -38,6 +38,8 @@ REFERENCE_URL_SCHEME = "dlb-ref"
 TITLE_REFERENCE_ROLE = QC.Qt.UserRole + 1
 TITLE_META_FONT_SIZE = "90%"
 TITLE_ROW_VERTICAL_PADDING = 2
+#: Space between the number of an item and its icon (pixels)
+NUMBER_SPACING = 6
 #: Minimum contrast ratio (WCAG) of the title colors with the item background
 MIN_TITLE_CONTRAST = 4.5
 #: Width of the item drawn off-screen to get the background color of the style
@@ -248,6 +250,10 @@ class ClickableTitleDelegate(QW.QStyledItemDelegate):
     The background of items (selection, hover, focus) is drawn by the Qt style:
     the colors of the title come from the palette, and are chosen to remain
     readable on this background.
+
+    The delegate may also draw the number of each item (e.g. ``3`` for an object,
+    ``G1`` for a group) before its icon, in the color of the item's own identity
+    (see :attr:`number_provider` and :attr:`number_width`).
     """
 
     def __init__(
@@ -261,6 +267,76 @@ class ClickableTitleDelegate(QW.QStyledItemDelegate):
         #: coordinate beyond which its rich title must not be drawn (e.g. to
         #: leave room for a button drawn by the view over the item), or None.
         self.text_clip_provider: Callable[[QC.QModelIndex], int | None] | None = None
+        #: Optional callback returning the number drawn before the icon of an item
+        #: (empty string for none). Numbers are not drawn when None.
+        self.number_provider: Callable[[QC.QModelIndex], str] | None = None
+        #: Width of the widest number (pixels), drawn right-aligned in this space
+        self.number_width = 0
+
+    def number_space(self) -> int:
+        """Return the width reserved before the icons for the numbers (pixels)"""
+        if self.number_provider is None or self.number_width <= 0:
+            return 0
+        return self.number_width + NUMBER_SPACING
+
+    def __content_option(self, opt: QW.QStyleOptionViewItem) -> QW.QStyleOptionViewItem:
+        """Return the style option of the icon and the title of an item, whose
+        rectangle starts after the space of the number"""
+        content = QW.QStyleOptionViewItem(opt)
+        content.rect = opt.rect.adjusted(self.number_space(), 0, 0, 0)
+        return content
+
+    def __draw_numbered_item(
+        self,
+        painter: QG.QPainter,
+        opt: QW.QStyleOptionViewItem,
+        content: QW.QStyleOptionViewItem,
+        number_color: QG.QColor,
+        index: QC.QModelIndex,
+    ) -> None:
+        """Draw the background of an item, then its number and its icon
+
+        The style draws the background over the whole item (a single selection or
+        hover area), but would draw the icon at the left of the item: the icon is
+        drawn after the number instead.
+        """
+        style = opt.widget.style() if opt.widget else QW.QApplication.style()
+        background = QW.QStyleOptionViewItem(opt)
+        background.icon = QG.QIcon()
+        background.features &= ~QW.QStyleOptionViewItem.HasDecoration
+        style.drawControl(QW.QStyle.CE_ItemViewItem, background, painter, opt.widget)
+        # The number is vertically centered on the icon (or on the item)
+        number_area = opt.rect
+        if content.features & QW.QStyleOptionViewItem.HasDecoration:
+            icon_rect = style.subElementRect(
+                QW.QStyle.SE_ItemViewItemDecoration, content, opt.widget
+            )
+            number_area = icon_rect
+            if not content.state & QW.QStyle.State_Enabled:
+                mode = QG.QIcon.Disabled
+            elif content.state & QW.QStyle.State_Selected:
+                mode = QG.QIcon.Selected
+            else:
+                mode = QG.QIcon.Normal
+            state = (
+                QG.QIcon.On if content.state & QW.QStyle.State_Open else QG.QIcon.Off
+            )
+            content.icon.paint(
+                painter, icon_rect, content.decorationAlignment, mode, state
+            )
+        number = self.number_provider(index)
+        if number:
+            number_rect = QC.QRect(
+                opt.rect.left(),
+                number_area.top(),
+                self.number_width,
+                number_area.height(),
+            )
+            painter.save()
+            painter.setFont(opt.font)
+            painter.setPen(number_color)
+            painter.drawText(number_rect, QC.Qt.AlignRight | QC.Qt.AlignVCenter, number)
+            painter.restore()
 
     # pylint: disable=invalid-name
     def paint(
@@ -284,9 +360,15 @@ class ClickableTitleDelegate(QW.QStyledItemDelegate):
         # Let the style draw the background (selection, hover), focus rect and
         # decoration (icon), but not the text.
         opt.text = ""
-        style.drawControl(QW.QStyle.CE_ItemViewItem, opt, painter, opt.widget)
+        content = self.__content_option(opt)
+        if self.number_space():
+            self.__draw_numbered_item(painter, opt, content, meta_color, index)
+        else:
+            style.drawControl(QW.QStyle.CE_ItemViewItem, opt, painter, opt.widget)
 
-        text_rect = style.subElementRect(QW.QStyle.SE_ItemViewItemText, opt, opt.widget)
+        text_rect = style.subElementRect(
+            QW.QStyle.SE_ItemViewItemText, content, opt.widget
+        )
         doc = _make_text_document(
             text,
             opt,
@@ -345,7 +427,7 @@ class ClickableTitleDelegate(QW.QStyledItemDelegate):
         height = max(
             base_size.height(), ceil(doc.size().height()) + TITLE_ROW_VERTICAL_PADDING
         )
-        return QC.QSize(width, height)
+        return QC.QSize(width + self.number_space(), height)
 
     def anchor_at(
         self,
@@ -372,7 +454,9 @@ class ClickableTitleDelegate(QW.QStyledItemDelegate):
         opt.rect = item_rect
         self.initStyleOption(opt, index)
         style = opt.widget.style() if opt.widget else QW.QApplication.style()
-        text_rect = style.subElementRect(QW.QStyle.SE_ItemViewItemText, opt, opt.widget)
+        text_rect = style.subElementRect(
+            QW.QStyle.SE_ItemViewItemText, self.__content_option(opt), opt.widget
+        )
         if not text_rect.contains(pos):
             return None
         # Color does not influence hit-testing — pass any value.

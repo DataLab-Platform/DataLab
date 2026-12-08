@@ -98,6 +98,8 @@ UUID_REGEX = re.compile(
 )
 #: Title references: ``1a2b3c4d`` for objects, ``g1a2b3c4d`` for groups
 TITLE_REFERENCE_REGEX = re.compile(r"\bg?[0-9a-f]{8}\b")
+#: Own reference of an object (without its leading ``#``), e.g. ``1a2b3c4d``
+OBJECT_REFERENCE_REGEX = re.compile(r"[0-9a-f]{8}")
 
 
 def get_short_uuid(obj_or_uuid: SignalObj | ImageObj | ObjectGroup | str) -> str:
