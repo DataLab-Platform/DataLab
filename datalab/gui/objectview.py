@@ -50,6 +50,7 @@ from datalab.config import Conf, _
 from datalab.objectmodel import (
     ObjectGroup,
     find_title_references,
+    get_number,
     get_title_reference,
     get_uuid,
     resolve_title_references,
@@ -110,7 +111,14 @@ def metadata_to_html(metadata: dict[str, Any]) -> str:
 
 
 class SimpleObjectTree(QW.QTreeWidget):
-    """Base object handling panel list widget, object (sig/ima) lists"""
+    """Base object handling panel list widget, object (sig/ima) lists
+
+    The number of each object (``1`` to ``N`` in the panel, whatever its group) and
+    of each group (``G1`` to ``Gn``) is shown before its icon, unless hidden (see
+    :meth:`set_numbers_visible`). These numbers are positions, given by the model
+    when painted: they change when objects are removed or moved, and are never
+    stored.
+    """
 
     SIG_ITEM_DOUBLECLICKED = QC.Signal(str)
     SIG_CONTEXT_MENU = QC.Signal(QC.QPoint)
@@ -128,6 +136,7 @@ class SimpleObjectTree(QW.QTreeWidget):
             self, self.get_title_reference_display
         )
         self.setItemDelegateForColumn(0, self.title_delegate)
+        self.set_numbers_visible(Conf.show_object_numbers.get())
         self.viewport().setMouseTracking(True)
         # Hover events let the view flag the hovered item, whatever the Qt style
         self.viewport().setAttribute(QC.Qt.WA_Hover, True)
@@ -166,6 +175,56 @@ class SimpleObjectTree(QW.QTreeWidget):
             index = model.get_title_reference_index()
             self.__title_reference_indexes[id(model)] = index
         return index.get(reference, [])
+
+    def set_numbers_visible(self, visible: bool) -> None:
+        """Show or hide the numbers of objects and groups
+
+        Args:
+            visible: True to show the numbers
+        """
+        provider = self.get_number_text if visible else None
+        self.title_delegate.number_provider = provider
+        self.update_number_width()
+        if self.topLevelItemCount():
+            self.resize_title_column()
+        self.viewport().update()
+
+    def are_numbers_visible(self) -> bool:
+        """Return True if the numbers of objects and groups are shown"""
+        return self.title_delegate.number_provider is not None
+
+    def get_number_text(self, index: QC.QModelIndex) -> str:
+        """Return the number shown for an item: ``3`` for the third object of the
+        model (``dl[3]`` in the internal console), ``G1`` for the first group
+
+        Args:
+            index: model index of the item
+
+        Returns:
+            Number text, empty if the item is not in the model
+        """
+        try:
+            obj = self.objmodel.get_object_or_group(index.data(QC.Qt.UserRole))
+        except KeyError:
+            # The tree may hold items missing from the model (see update_tree)
+            return ""
+        if isinstance(obj, ObjectGroup):
+            return f"G{get_number(obj)}"
+        return str(get_number(obj))
+
+    def update_number_width(self) -> None:
+        """Fit the space of the numbers to the largest numbers of objects and
+        groups"""
+        if not self.are_numbers_visible():
+            self.title_delegate.number_width = 0
+            return
+        obj_digits = len(str(len(self.objmodel)))
+        group_digits = len(str(len(self.objmodel.get_groups())))
+        metrics = self.fontMetrics()
+        self.title_delegate.number_width = max(
+            metrics.horizontalAdvance("0" * obj_digits),
+            metrics.horizontalAdvance("G" + "0" * group_digits),
+        )
 
     def __str__(self) -> str:
         """Return string representation"""
@@ -408,10 +467,13 @@ class SimpleObjectTree(QW.QTreeWidget):
     # pylint: disable=invalid-name
     def changeEvent(self, event: QC.QEvent) -> None:
         """Reimplement Qt method to keep hover events after a style change (some
-        styles disable them when unpolishing item views)"""
+        styles disable them when unpolishing item views), and to fit the space of
+        the numbers to the new font or style"""
         if event.type() == QC.QEvent.StyleChange:
             self.viewport().setAttribute(QC.Qt.WA_Hover, True)
         super().changeEvent(event)
+        if event.type() in (QC.QEvent.StyleChange, QC.QEvent.FontChange):
+            self.update_number_width()
 
     def populate_tree(self) -> None:
         """Populate tree with objects, keeping the selection and the current item
@@ -496,13 +558,14 @@ class SimpleObjectTree(QW.QTreeWidget):
     def resize_title_column(
         self, items: Sequence[QW.QTreeWidgetItem] | None = None
     ) -> None:
-        """Fit the title column to the titles.
+        """Fit the title column to the titles, preceded by their numbers.
 
         Args:
             items: Items just added to a tree whose column was already fitted to
              the other items: the column is only widened if one of them needs it,
              without measuring every title again. All items when None.
         """
+        self.update_number_width()
         with self._title_reference_indexes():
             if items is None:
                 self.resizeColumnToContents(0)

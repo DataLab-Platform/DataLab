@@ -4670,7 +4670,12 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
         rdatadict = create_resultdata_dict(objs)
         if rdatadict:
             for rdata in rdatadict.values():
-                show_resultdata(self.parentWidget(), rdata, f"{objs[0].PREFIX}_results")
+                show_resultdata(
+                    self.parentWidget(),
+                    rdata,
+                    f"{objs[0].PREFIX}_results",
+                    self.mainwindow.render_object_title,
+                )
         else:
             self.__show_no_result_warning()
 

@@ -313,6 +313,12 @@ msgstr "**Afficher un bouton de suppression au survol des éléments des listes*
 msgid "When enabled (default), a delete button appears at the right of the signal, image or group under the mouse cursor in the signal and image lists (see :ref:`overview`). Disable this option to hide the button: items can still be deleted with the \"Remove\" action of the \"Edit\" menu, or with the :kbd:`Delete` key."
 msgstr "Lorsque cette option est activée (par défaut), un bouton de suppression apparaît à droite du signal, de l'image ou du groupe situé sous le curseur de la souris, dans les listes de signaux et d'images (voir :ref:`overview`). Désactivez cette option pour masquer le bouton : les éléments peuvent toujours être supprimés avec l'action « Supprimer » du menu « Édition », ou avec la touche :kbd:`Suppr`."
 
+msgid "**Show object numbers in lists**"
+msgstr "**Afficher les numéros des objets dans les listes**"
+
+msgid "When enabled (default), the signal and image lists show the number of each signal or image (counted across groups) and of each group (``G1``, ``G2``, ...) at the left of its title (see :ref:`overview`). These numbers are the ones used to get objects from the internal console (e.g. ``dl[3]``), macros and remote clients."
+msgstr "Lorsque cette option est activée (par défaut), les listes de signaux et d'images affichent le numéro de chaque signal ou image (compté d'un groupe à l'autre) et de chaque groupe (``G1``, ``G2``, ...) à gauche de son titre (voir :ref:`overview`). Ces numéros sont ceux qui permettent d'obtenir les objets depuis la console interne (par exemple ``dl[3]``), les macros et les clients distants."
+
 msgid "Signals"
 msgstr "Signaux"
 

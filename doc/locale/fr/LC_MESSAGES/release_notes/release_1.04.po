@@ -14,11 +14,23 @@ msgstr ""
 msgid "Version 1.4"
 msgstr "Version 1.4"
 
-msgid "DataLab Version 1.4.2"
-msgstr "DataLab Version 1.4.2"
+msgid "DataLab Version 1.4.3"
+msgstr ""
 
 msgid "Requirements"
 msgstr "Prérequis"
+
+msgid "Requirements are unchanged since version 1.4.2."
+msgstr "Les prérequis sont inchangés depuis la version 1.4.2."
+
+msgid "🛠️ Bug Fixes since version 1.4.2"
+msgstr "🛠️ Corrections de bugs depuis la version 1.4.2"
+
+msgid "**Object numbers**: since version 1.4.0, the signal and image lists no longer showed the numbers used to get objects from the internal console (e.g. `dl[3]`), macros and remote clients (e.g. `get_object(3)` or `select_groups([1])`), and results tables identified their rows by 8-character references only (e.g. `stats(1a2b3c4d)`): it was hard to tell which object a number or a row refers to. The lists now show the number of each signal or image (counted across groups) and of each group (`G1`, `G2`, ...) at the left of its title; numbers follow removals and moves, and may be hidden in the settings. Each row of a results table now starts with the object number, its title, the region of interest (if any) and the analysis function. In the internal console, `dl` lists the number, reference and title of each object of the current panel, and `dl[\"#1a2b3c4d\"]` returns the object shown with this reference, as does `get_object` in macros and remote clients (fixes [Issue #607](https://github.com/DataLab-Platform/DataLab/issues/607))."
+msgstr "**Numéros des objets** : depuis la version 1.4.0, les listes de signaux et d'images n'affichaient plus les numéros qui permettent d'obtenir les objets depuis la console interne (par exemple `dl[3]`), les macros et les clients distants (par exemple `get_object(3)` ou `select_groups([1])`), et les tableaux de résultats n'identifiaient leurs lignes que par des références de 8 caractères (par exemple `stats(1a2b3c4d)`) : il était difficile de savoir à quel objet correspondait un numéro ou une ligne. Les listes affichent désormais le numéro de chaque signal ou image (compté d'un groupe à l'autre) et de chaque groupe (`G1`, `G2`, ...) à gauche de son titre ; les numéros suivent les suppressions et les déplacements, et peuvent être masqués dans les paramètres. Chaque ligne d'un tableau de résultats commence désormais par le numéro de l'objet, son titre, la région d'intérêt (le cas échéant) et la fonction d'analyse. Dans la console interne, `dl` liste le numéro, la référence et le titre de chaque objet du panneau courant, et `dl[\"#1a2b3c4d\"]` retourne l'objet affiché avec cette référence, de même que `get_object` dans les macros et les clients distants (corrige [l'issue #607](https://github.com/DataLab-Platform/DataLab/issues/607))."
+
+msgid "DataLab Version 1.4.2"
+msgstr "DataLab Version 1.4.2"
 
 msgid "**DataLab-Platform**:"
 msgstr "**DataLab-Platform** :"
@@ -28,6 +40,9 @@ msgstr "Sigima ≥ 1.4.2 est requis pour préserver les valeurs fractionnaires l
 
 msgid "SigimaX ≥ 1.1.2 is required to move signal ROIs without losing samples in the graphical editor."
 msgstr "SigimaX ≥ 1.1.2 est requis pour déplacer les ROI de signal sans perdre d'échantillons dans l'éditeur graphique."
+
+msgid "**Third-party**:"
+msgstr "**Bibliothèques tierces** :"
 
 msgid "PyQt5 ≥ 5.15.10 is required for GUI and standalone builds: earlier releases crash when starting DataLab with Python 3.14 on Linux."
 msgstr "PyQt5 ≥ 5.15.10 est requis pour les versions avec interface graphique et autonomes : les versions antérieures provoquent un plantage au démarrage de DataLab avec Python 3.14 sous Linux."
@@ -82,9 +97,6 @@ msgstr "DataLab Version 1.4.1"
 
 msgid "Runtime requirements are unchanged since version 1.4.0."
 msgstr "Les prérequis d'exécution sont inchangés depuis la version 1.4.0."
-
-msgid "**Third-party**:"
-msgstr "**Bibliothèques tierces** :"
 
 msgid "PyYAML is now part of the `test` optional dependencies: the test suite needs it to check the projects created by the plugin generator."
 msgstr "PyYAML fait désormais partie des dépendances optionnelles `test` : la suite de tests en a besoin pour vérifier les projets créés par le générateur de plugins."

@@ -395,6 +395,16 @@ class ViewSettings(gds.DataSet):
         ),
         default=True,
     )
+    show_object_numbers = gds.BoolItem(
+        "",
+        _("Show object numbers in lists"),
+        help=_(
+            "Show the number of each signal, image and group at the left of its "
+            "title in the signal and image lists (e.g. 3 for the object returned by "
+            "dl[3] in the internal console, and G1 for the first group)"
+        ),
+        default=True,
+    )
     _g0 = gds.EndGroup("")
 
     g1 = gds.BeginGroup(_("Signals")).set_prop("display", icon="sigimax:signal.svg")

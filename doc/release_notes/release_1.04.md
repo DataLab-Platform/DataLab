@@ -1,5 +1,15 @@
 # Version 1.4 #
 
+## DataLab Version 1.4.3 ##
+
+### Requirements ###
+
+* Requirements are unchanged since version 1.4.2.
+
+### 🛠️ Bug Fixes since version 1.4.2 ###
+
+* **Object numbers**: since version 1.4.0, the signal and image lists no longer showed the numbers used to get objects from the internal console (e.g. `dl[3]`), macros and remote clients (e.g. `get_object(3)` or `select_groups([1])`), and results tables identified their rows by 8-character references only (e.g. `stats(1a2b3c4d)`): it was hard to tell which object a number or a row refers to. The lists now show the number of each signal or image (counted across groups) and of each group (`G1`, `G2`, ...) at the left of its title; numbers follow removals and moves, and may be hidden in the settings. Each row of a results table now starts with the object number, its title, the region of interest (if any) and the analysis function. In the internal console, `dl` lists the number, reference and title of each object of the current panel, and `dl["#1a2b3c4d"]` returns the object shown with this reference, as does `get_object` in macros and remote clients (fixes [Issue #607](https://github.com/DataLab-Platform/DataLab/issues/607)).
+
 ## DataLab Version 1.4.2 ##
 
 ### Requirements ###

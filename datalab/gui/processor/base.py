@@ -2609,8 +2609,7 @@ class BaseProcessor(QC.QObject, Generic[TypeROI, TypeROIParam]):
 
                 metadata_snapshot = copy.deepcopy(obj.metadata)
                 result_count = len(rdata.results)
-                ylabel_count = len(rdata.ylabels)
-                short_id_count = len(rdata.short_ids)
+                row_count = len(rdata.rows)
 
                 def persist_result(result=result, obj=obj) -> bool:
                     adapter = create_adapter(result)
@@ -2639,8 +2638,7 @@ class BaseProcessor(QC.QObject, Generic[TypeROI, TypeROIParam]):
                     # cache stays consistent with the restored metadata
                     obj.invalidate_roi_cache()
                     del rdata.results[result_count:]
-                    del rdata.ylabels[ylabel_count:]
-                    del rdata.short_ids[short_id_count:]
+                    del rdata.rows[row_count:]
                     rdata.execution_success = False
                     continue
                 refresh_needed |= result_modified
@@ -2667,7 +2665,12 @@ class BaseProcessor(QC.QObject, Generic[TypeROI, TypeROIParam]):
             self.panel.refresh_plot("selected", only_visible=False, only_existing=True)
 
         if rdata and Conf.show_result_dialog.get():
-            show_resultdata(self.mainwindow, rdata, f"{objs[0].PREFIX}_results")
+            show_resultdata(
+                self.mainwindow,
+                rdata,
+                f"{objs[0].PREFIX}_results",
+                self.mainwindow.render_object_title,
+            )
         return rdata
 
     def compute_n_to_1(
