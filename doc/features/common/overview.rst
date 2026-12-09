@@ -33,7 +33,7 @@ button deletes the item, or the whole selection if the item is part of it, after
 confirmation. Deleting an item which is not selected keeps the current selection
 unchanged. Like the "Remove" action of the "Edit" menu, the deletion is recorded
 in the :ref:`historypanel`. The button may be hidden in the :ref:`settings`
-("Visualization" tab, "Common" sub-tab).
+("General" tab, "Signal and image lists" group).
 
 Each signal or image of the list is numbered at the left of its title, from 1 to
 the number of objects of the panel (numbering runs across groups), and each group
@@ -42,8 +42,9 @@ internal console (e.g. ``dl[3]``), a macro or a remote client (e.g.
 ``get_object(3)`` or ``select_groups([1])``). They are positions in the list,
 which change when objects are removed or moved, whereas the ``#UUID8`` reference
 shown below each title identifies the object permanently (e.g.
-``dl["#1a2b3c4d"]``). The numbers may be hidden in the :ref:`settings`
-("Visualization" tab, "Common" sub-tab).
+``dl["#1a2b3c4d"]``). The numbers may be hidden, and the references shown after
+the titles (one line per item, for compact lists) or hidden, in the
+:ref:`settings` ("General" tab, "Signal and image lists" group).
 
 .. |delete| image:: ../../../datalab/data/icons/edit/delete.svg
     :width: 24px

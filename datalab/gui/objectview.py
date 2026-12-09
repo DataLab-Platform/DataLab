@@ -57,6 +57,7 @@ from datalab.objectmodel import (
 )
 from datalab.utils.qthelpers import block_signals, event_pos, view_item_option
 from datalab.widgets.titledelegate import (
+    REFERENCE_POSITIONS,
     TITLE_REFERENCE_ROLE,
     ClickableTitleDelegate,
 )
@@ -117,7 +118,9 @@ class SimpleObjectTree(QW.QTreeWidget):
     of each group (``G1`` to ``Gn``) is shown before its icon, unless hidden (see
     :meth:`set_numbers_visible`). These numbers are positions, given by the model
     when painted: they change when objects are removed or moved, and are never
-    stored.
+    stored. The ``#UUID8`` reference of each item is shown below its title, after
+    it (on the same line), or not at all (see :meth:`set_reference_position`), and
+    always in its tooltip.
     """
 
     SIG_ITEM_DOUBLECLICKED = QC.Signal(str)
@@ -137,6 +140,7 @@ class SimpleObjectTree(QW.QTreeWidget):
         )
         self.setItemDelegateForColumn(0, self.title_delegate)
         self.set_numbers_visible(Conf.show_object_numbers.get())
+        self.title_delegate.reference_position = Conf.object_reference_position.get()
         self.viewport().setMouseTracking(True)
         # Hover events let the view flag the hovered item, whatever the Qt style
         self.viewport().setAttribute(QC.Qt.WA_Hover, True)
@@ -192,6 +196,30 @@ class SimpleObjectTree(QW.QTreeWidget):
     def are_numbers_visible(self) -> bool:
         """Return True if the numbers of objects and groups are shown"""
         return self.title_delegate.number_provider is not None
+
+    def set_reference_position(self, position: str) -> None:
+        """Set the position of the ``#UUID8`` reference of objects and groups
+
+        Args:
+            position: ``"below"`` (below the title), ``"after"`` (after the title,
+             on the same line) or ``"hidden"``
+
+        Raises:
+            ValueError: if the position is unknown
+        """
+        if position not in REFERENCE_POSITIONS:
+            raise ValueError(f"Invalid reference position: {position!r}")
+        self.title_delegate.reference_position = position
+        # Row heights depend on the position: lay the items out again
+        self.doItemsLayout()
+        if self.topLevelItemCount():
+            self.resize_title_column()
+        self.viewport().update()
+
+    def get_reference_position(self) -> str:
+        """Return the position of the ``#UUID8`` reference of objects and groups
+        (see :meth:`set_reference_position`)"""
+        return self.title_delegate.reference_position
 
     def get_number_text(self, index: QC.QModelIndex) -> str:
         """Return the number shown for an item: ``3`` for the third object of the
@@ -395,7 +423,9 @@ class SimpleObjectTree(QW.QTreeWidget):
         """Update item"""
         text = obj.title
         item.setText(0, text)
-        tooltip_parts: list[str] = []
+        reference = get_title_reference(obj)
+        # The tooltip gives the reference, whatever its position in the list
+        tooltip_parts = [f"<p style='white-space:pre'><b>#{reference}</b></p>"]
         reference_tooltip = self.build_title_reference_tooltip(text)
         if reference_tooltip:
             tooltip_parts.append(reference_tooltip)
@@ -405,7 +435,7 @@ class SimpleObjectTree(QW.QTreeWidget):
                 tooltip_parts.append(meta_tooltip)
         item.setToolTip(0, "".join(tooltip_parts))
         item.setData(0, QC.Qt.UserRole, get_uuid(obj))
-        item.setData(0, TITLE_REFERENCE_ROLE, get_title_reference(obj))
+        item.setData(0, TITLE_REFERENCE_ROLE, reference)
 
     def handle_title_reference_click(self, reference: str) -> None:
         """Handle a click on a title-reference hyperlink. Default implementation

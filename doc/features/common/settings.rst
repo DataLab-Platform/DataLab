@@ -55,6 +55,30 @@ The General settings tab contains main window and general feature settings:
     loading new data. This helps prevent out-of-memory errors when working with large
     datasets. Set to 0 to disable the warning.
 
+The "Signal and image lists" group contains the display settings of the lists
+of signals, images and groups (see :ref:`overview`):
+
+**Show delete button when hovering list items**
+    When enabled (default), a delete button appears at the right of the signal,
+    image or group under the mouse cursor in the signal and image lists (see
+    :ref:`overview`). Disable this option to hide the button: items can still be
+    deleted with the "Remove" action of the "Edit" menu, or with the
+    :kbd:`Delete` key.
+
+**Show object numbers in lists**
+    When enabled (default), the signal and image lists show the number of each
+    signal or image (counted across groups) and of each group (``G1``, ``G2``,
+    ...) at the left of its title (see :ref:`overview`). These numbers are the
+    ones used to get objects from the internal console (e.g. ``dl[3]``), macros
+    and remote clients.
+
+**Object references in lists**
+    Position of the ``#UUID8`` reference of each signal or image (``#gUUID8`` for
+    groups) in the signal and image lists (see :ref:`overview`): below its title
+    (default, each item then takes two lines), after its title, on the same line
+    (which keeps one line per item, for compact lists), or hidden. Whatever this
+    option, the tooltip of each item gives its reference.
+
 .. note::
 
     Plugin-related settings (global enabling of third-party plugins, per-plugin
@@ -130,7 +154,8 @@ The Processing settings tab controls computation behavior and default parameters
     title edited in the Properties panel keeps its stored references. Result titles
     store 8-character references (``g``-prefixed for groups), while each object's
     identity remains its full UUID. Signal, image and group items in the trees show
-    their own ``#UUID8`` (or ``#gUUID8``) reference below their title.
+    their own ``#UUID8`` (or ``#gUUID8``) reference below their title, or after it
+    (see *Object references in lists* in the "General" tab).
 
 **Use current signal bounds**
     When enabled, the xmin and xmax values for new signals are initialized from
@@ -235,20 +260,6 @@ The Common sub-tab contains settings that apply to all visualizations:
 
 **Ignore title insertion message**
     Suppress the information message when inserting an object title as an annotation label.
-
-**Show delete button when hovering list items**
-    When enabled (default), a delete button appears at the right of the signal,
-    image or group under the mouse cursor in the signal and image lists (see
-    :ref:`overview`). Disable this option to hide the button: items can still be
-    deleted with the "Remove" action of the "Edit" menu, or with the
-    :kbd:`Delete` key.
-
-**Show object numbers in lists**
-    When enabled (default), the signal and image lists show the number of each
-    signal or image (counted across groups) and of each group (``G1``, ``G2``,
-    ...) at the left of its title (see :ref:`overview`). These numbers are the
-    ones used to get objects from the internal console (e.g. ``dl[3]``), macros
-    and remote clients.
 
 Signals
 ^^^^^^^

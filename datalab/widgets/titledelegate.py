@@ -38,6 +38,11 @@ REFERENCE_URL_SCHEME = "dlb-ref"
 TITLE_REFERENCE_ROLE = QC.Qt.UserRole + 1
 TITLE_META_FONT_SIZE = "90%"
 TITLE_ROW_VERTICAL_PADDING = 2
+#: Separator between a title and the item's own reference shown after it
+TITLE_REFERENCE_SEPARATOR = "&nbsp;&nbsp;"
+#: Positions of the item's own reference: below the title, after the title (same
+#: line), or hidden
+REFERENCE_POSITIONS = ("below", "after", "hidden")
 #: Space between the number of an item and its icon (pixels)
 NUMBER_SPACING = 6
 #: Minimum contrast ratio (WCAG) of the title colors with the item background
@@ -207,6 +212,7 @@ def _make_text_document(
     reference_resolver: Callable[[str], str | None] | None = None,
     item_reference: str | None = None,
     meta_color: QG.QColor | None = None,
+    item_reference_below: bool = False,
 ) -> QG.QTextDocument:
     """Return a :class:`QTextDocument` rendering ``text`` with the styling
     inherited from ``option``.
@@ -215,6 +221,9 @@ def _make_text_document(
     document's default style sheet, because :class:`QTextDocument` resolves
     anchor colors at parse time — the painting palette has no effect on
     them.
+
+    The item's own reference (``item_reference``), if any, is shown after the
+    title, on the same line, or below the title if ``item_reference_below``.
     """
     doc = QG.QTextDocument()
     doc.setDefaultFont(option.font)
@@ -231,10 +240,32 @@ def _make_text_document(
     doc.setDefaultStyleSheet(" ".join(css_parts))
     title_html = _build_html(text, reference_resolver)
     if item_reference:
-        own_id_html = f'<span class="title-meta">#{escape(item_reference)}</span>'
-        title_html = f"{title_html}<br>{own_id_html}" if title_html else own_id_html
+        own_id_html = (
+            '<span class="title-meta" style="white-space: nowrap">'
+            f"#{escape(item_reference)}</span>"
+        )
+        separator = "<br>" if item_reference_below else TITLE_REFERENCE_SEPARATOR
+        title_html = (
+            f"{title_html}{separator}{own_id_html}" if title_html else own_id_html
+        )
     doc.setHtml(title_html)
     return doc
+
+
+def _document_origin(doc: QG.QTextDocument, text_rect: QC.QRect) -> QC.QPoint:
+    """Return the position of a title document in the text rectangle of its item,
+    vertically centered like the icon of the item (e.g. one line in a row whose
+    height is set by the icon)
+
+    Args:
+        doc: title document, laid out to the width of ``text_rect``
+        text_rect: text rectangle of the item
+
+    Returns:
+        Top-left corner of the document
+    """
+    offset = max(0, (text_rect.height() - ceil(doc.size().height())) // 2)
+    return text_rect.topLeft() + QC.QPoint(0, offset)
 
 
 class ClickableTitleDelegate(QW.QStyledItemDelegate):
@@ -254,6 +285,9 @@ class ClickableTitleDelegate(QW.QStyledItemDelegate):
     The delegate may also draw the number of each item (e.g. ``3`` for an object,
     ``G1`` for a group) before its icon, in the color of the item's own identity
     (see :attr:`number_provider` and :attr:`number_width`).
+
+    The item's own reference (``#UUID8``) is shown below its title, after its
+    title (on the same line), or not at all (see :attr:`reference_position`).
     """
 
     def __init__(
@@ -272,6 +306,42 @@ class ClickableTitleDelegate(QW.QStyledItemDelegate):
         self.number_provider: Callable[[QC.QModelIndex], str] | None = None
         #: Width of the widest number (pixels), drawn right-aligned in this space
         self.number_width = 0
+        #: Position of the item's own reference (one of REFERENCE_POSITIONS)
+        self.reference_position = "below"
+
+    def __document(
+        self,
+        text: str,
+        option: QW.QStyleOptionViewItem,
+        index: QC.QModelIndex,
+        colors: tuple[QG.QColor, QG.QColor | None, QG.QColor] | None = None,
+    ) -> QG.QTextDocument:
+        """Return the document rendering the title of an item, followed by its
+        own reference according to :attr:`reference_position`
+
+        Args:
+            text: title of the item
+            option: style option of the item
+            index: model index of the item
+            colors: link, text and identity colors (arbitrary colors when None,
+             e.g. to measure or hit-test the document)
+        """
+        if colors is None:
+            colors = (QG.QColor("black"), None, QG.QColor("gray"))
+        link_color, text_color, meta_color = colors
+        item_reference = index.data(TITLE_REFERENCE_ROLE)
+        if not isinstance(item_reference, str) or self.reference_position == "hidden":
+            item_reference = None
+        return _make_text_document(
+            text,
+            option,
+            link_color,
+            text_color,
+            self.reference_resolver,
+            item_reference,
+            meta_color,
+            item_reference_below=self.reference_position == "below",
+        )
 
     def number_space(self) -> int:
         """Return the width reserved before the icons for the numbers (pixels)"""
@@ -369,28 +439,21 @@ class ClickableTitleDelegate(QW.QStyledItemDelegate):
         text_rect = style.subElementRect(
             QW.QStyle.SE_ItemViewItemText, content, opt.widget
         )
-        doc = _make_text_document(
-            text,
-            opt,
-            link_color,
-            text_color,
-            self.reference_resolver,
-            item_reference if isinstance(item_reference, str) else None,
-            meta_color,
-        )
+        doc = self.__document(text, opt, index, (link_color, text_color, meta_color))
         doc.setTextWidth(text_rect.width())
         clip_width = text_rect.width()
         if self.text_clip_provider is not None:
             clip_right = self.text_clip_provider(index)
             if clip_right is not None:
                 clip_width = max(0, min(clip_width, clip_right - text_rect.left()))
+        origin = _document_origin(doc, text_rect)
         painter.save()
-        painter.translate(text_rect.topLeft())
+        painter.translate(origin)
         ctx = QG.QAbstractTextDocumentLayout.PaintContext()
         # Unformatted fragments do not inherit the document's body CSS.
         ctx.palette = QG.QPalette(opt.palette)
         ctx.palette.setColor(QG.QPalette.Text, text_color)
-        clip = QC.QRectF(0, 0, clip_width, text_rect.height())
+        clip = QC.QRectF(0, 0, clip_width, text_rect.bottom() + 1 - origin.y())
         ctx.clip = clip
         painter.setClipRect(clip)
         doc.documentLayout().draw(painter, ctx)
@@ -408,20 +471,15 @@ class ClickableTitleDelegate(QW.QStyledItemDelegate):
             return super().sizeHint(option, index)
         opt = QW.QStyleOptionViewItem(option)
         self.initStyleOption(opt, index)
-        doc = _make_text_document(
-            text,
-            opt,
-            QG.QColor("black"),
-            reference_resolver=self.reference_resolver,
-            item_reference=item_reference if isinstance(item_reference, str) else None,
-            meta_color=QG.QColor("gray"),
-        )
+        doc = self.__document(text, opt, index)
         base_size = super().sizeHint(opt, index)
         raw_text_width = opt.fontMetrics.horizontalAdvance(text)
         horizontal_chrome = max(0, base_size.width() - raw_text_width)
         width = max(base_size.width(), ceil(doc.idealWidth()) + horizontal_chrome)
         style = opt.widget.style() if opt.widget else QW.QApplication.style()
-        text_rect = style.subElementRect(QW.QStyle.SE_ItemViewItemText, opt, opt.widget)
+        text_rect = style.subElementRect(
+            QW.QStyle.SE_ItemViewItemText, self.__content_option(opt), opt.widget
+        )
         if text_rect.width() > 0:
             doc.setTextWidth(text_rect.width())
         height = max(
@@ -447,7 +505,6 @@ class ClickableTitleDelegate(QW.QStyledItemDelegate):
             option: style option (already initialized for the item)
         """
         text = index.data(QC.Qt.DisplayRole) or ""
-        item_reference = index.data(TITLE_REFERENCE_ROLE)
         if not isinstance(text, str) or not find_title_references(text):
             return None
         opt = QW.QStyleOptionViewItem(option)
@@ -460,16 +517,9 @@ class ClickableTitleDelegate(QW.QStyledItemDelegate):
         if not text_rect.contains(pos):
             return None
         # Color does not influence hit-testing — pass any value.
-        doc = _make_text_document(
-            text,
-            option,
-            QG.QColor("black"),
-            reference_resolver=self.reference_resolver,
-            item_reference=item_reference if isinstance(item_reference, str) else None,
-            meta_color=QG.QColor("gray"),
-        )
+        doc = self.__document(text, option, index)
         doc.setTextWidth(text_rect.width())
-        local = QC.QPointF(pos - text_rect.topLeft())
+        local = QC.QPointF(pos - _document_origin(doc, text_rect))
         href = doc.documentLayout().anchorAt(local)
         if href and href.startswith(f"{REFERENCE_URL_SCHEME}:"):
             return href[len(REFERENCE_URL_SCHEME) + 1 :]

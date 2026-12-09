@@ -75,6 +75,27 @@ msgstr "**Seuil de mémoire**"
 msgid "Set a threshold (in MB, default: 500) below which a warning is displayed before loading new data. This helps prevent out-of-memory errors when working with large datasets. Set to 0 to disable the warning."
 msgstr "Définir un seuil (en Mo, par défaut : 500) en dessous duquel un avertissement est affiché avant de charger de nouvelles données. Cela permet d'éviter les erreurs de mémoire insuffisante lors du travail avec de grands ensembles de données. Mettre à 0 pour désactiver l'avertissement."
 
+msgid "The \"Signal and image lists\" group contains the display settings of the lists of signals, images and groups (see :ref:`overview`):"
+msgstr "Le groupe « Listes de signaux et d'images » rassemble les réglages d'affichage des listes de signaux, d'images et de groupes (voir :ref:`overview`) :"
+
+msgid "**Show delete button when hovering list items**"
+msgstr "**Afficher un bouton de suppression au survol des éléments des listes**"
+
+msgid "When enabled (default), a delete button appears at the right of the signal, image or group under the mouse cursor in the signal and image lists (see :ref:`overview`). Disable this option to hide the button: items can still be deleted with the \"Remove\" action of the \"Edit\" menu, or with the :kbd:`Delete` key."
+msgstr "Lorsque cette option est activée (par défaut), un bouton de suppression apparaît à droite du signal, de l'image ou du groupe situé sous le curseur de la souris, dans les listes de signaux et d'images (voir :ref:`overview`). Désactivez cette option pour masquer le bouton : les éléments peuvent toujours être supprimés avec l'action « Supprimer » du menu « Édition », ou avec la touche :kbd:`Suppr`."
+
+msgid "**Show object numbers in lists**"
+msgstr "**Afficher les numéros des objets dans les listes**"
+
+msgid "When enabled (default), the signal and image lists show the number of each signal or image (counted across groups) and of each group (``G1``, ``G2``, ...) at the left of its title (see :ref:`overview`). These numbers are the ones used to get objects from the internal console (e.g. ``dl[3]``), macros and remote clients."
+msgstr "Lorsque cette option est activée (par défaut), les listes de signaux et d'images affichent le numéro de chaque signal ou image (compté d'un groupe à l'autre) et de chaque groupe (``G1``, ``G2``, ...) à gauche de son titre (voir :ref:`overview`). Ces numéros sont ceux qui permettent d'obtenir les objets depuis la console interne (par exemple ``dl[3]``), les macros et les clients distants."
+
+msgid "**Object references in lists**"
+msgstr "**Référence des objets dans les listes**"
+
+msgid "Position of the ``#UUID8`` reference of each signal or image (``#gUUID8`` for groups) in the signal and image lists (see :ref:`overview`): below its title (default, each item then takes two lines), after its title, on the same line (which keeps one line per item, for compact lists), or hidden. Whatever this option, the tooltip of each item gives its reference."
+msgstr "Position de la référence ``#UUID8`` de chaque signal ou image (``#gUUID8`` pour les groupes) dans les listes de signaux et d'images (voir :ref:`overview`) : sous son titre (par défaut, chaque élément occupe alors deux lignes), après son titre, sur la même ligne (ce qui conserve une seule ligne par élément, pour des listes compactes), ou masquée. Quelle que soit cette option, l'info-bulle de chaque élément donne sa référence."
+
 msgid "Plugin-related settings (global enabling of third-party plugins, per-plugin enabling and additional plugin directories) are not part of this dialog: they are grouped in the plugin configuration dialog, available from the ``Plugins > Configure plugins...`` menu action (see :ref:`about_plugins`)."
 msgstr "Paramètres liés aux plugins (activation globale des plugins tiers, activation par plugin et répertoires de plugins supplémentaires) ne font pas partie de cette boîte de dialogue : ils sont regroupés dans la boîte de dialogue de configuration des plugins, accessible depuis l'action de menu ``Plugins > Configurer les plugins...`` (voir :ref:`about_plugins`)."
 
@@ -160,8 +181,8 @@ msgstr "**UUID source** (par défaut) : utiliser des références stables de 8 c
 msgid "**Source title**: use the source objects' live current titles, so references follow later renames. References nested in processing chains are resolved too, e.g. ``derivative(derivative(My signal))``."
 msgstr "**Titre de la source** : utiliser les titres actuels des objets sources, afin que les références suivent les renommages ultérieurs. Les références imbriquées dans les chaînes de traitement sont également résolues, par exemple ``derivative(derivative(Mon signal))``."
 
-msgid "This setting changes only the displayed reference, in the object trees, plot legends, plot titles and labels added with *Add object title to plot*. The title edited in the Properties panel keeps its stored references. Result titles store 8-character references (``g``-prefixed for groups), while each object's identity remains its full UUID. Signal, image and group items in the trees show their own ``#UUID8`` (or ``#gUUID8``) reference below their title."
-msgstr "Ce réglage modifie uniquement la référence affichée, dans les arborescences d'objets, les légendes et titres des graphiques et les étiquettes ajoutées avec *Ajouter le titre de l'objet au graphique*. Le titre modifié dans le panneau Propriétés conserve ses références enregistrées. Les titres de résultats stockent des références de 8 caractères (préfixées par ``g`` pour les groupes), tandis que l'identité de chaque objet reste son UUID complet. Les signaux, images et groupes des arborescences affichent leur propre référence ``#UUID8`` (ou ``#gUUID8``) sous leur titre."
+msgid "This setting changes only the displayed reference, in the object trees, plot legends, plot titles and labels added with *Add object title to plot*. The title edited in the Properties panel keeps its stored references. Result titles store 8-character references (``g``-prefixed for groups), while each object's identity remains its full UUID. Signal, image and group items in the trees show their own ``#UUID8`` (or ``#gUUID8``) reference below their title, or after it (see *Object references in lists* in the \"General\" tab)."
+msgstr "Ce réglage modifie uniquement la référence affichée, dans les arborescences d'objets, les légendes et titres des graphiques et les étiquettes ajoutées avec *Ajouter le titre de l'objet au graphique*. Le titre modifié dans le panneau Propriétés conserve ses références enregistrées. Les titres de résultats stockent des références de 8 caractères (préfixées par ``g`` pour les groupes), tandis que l'identité de chaque objet reste son UUID complet. Les signaux, images et groupes des arborescences affichent leur propre référence ``#UUID8`` (ou ``#gUUID8``) sous leur titre, ou après celui-ci (voir *Référence des objets dans les listes* dans l'onglet « Général »)."
 
 msgid "**Use current signal bounds**"
 msgstr "**Utiliser les bornes du signal courant**"
@@ -306,18 +327,6 @@ msgstr "**Ignorer le message d'insertion de titre**"
 
 msgid "Suppress the information message when inserting an object title as an annotation label."
 msgstr "Supprimer le message d'information lors de l'insertion d'un titre d'objet comme étiquette d'annotation."
-
-msgid "**Show delete button when hovering list items**"
-msgstr "**Afficher un bouton de suppression au survol des éléments des listes**"
-
-msgid "When enabled (default), a delete button appears at the right of the signal, image or group under the mouse cursor in the signal and image lists (see :ref:`overview`). Disable this option to hide the button: items can still be deleted with the \"Remove\" action of the \"Edit\" menu, or with the :kbd:`Delete` key."
-msgstr "Lorsque cette option est activée (par défaut), un bouton de suppression apparaît à droite du signal, de l'image ou du groupe situé sous le curseur de la souris, dans les listes de signaux et d'images (voir :ref:`overview`). Désactivez cette option pour masquer le bouton : les éléments peuvent toujours être supprimés avec l'action « Supprimer » du menu « Édition », ou avec la touche :kbd:`Suppr`."
-
-msgid "**Show object numbers in lists**"
-msgstr "**Afficher les numéros des objets dans les listes**"
-
-msgid "When enabled (default), the signal and image lists show the number of each signal or image (counted across groups) and of each group (``G1``, ``G2``, ...) at the left of its title (see :ref:`overview`). These numbers are the ones used to get objects from the internal console (e.g. ``dl[3]``), macros and remote clients."
-msgstr "Lorsque cette option est activée (par défaut), les listes de signaux et d'images affichent le numéro de chaque signal ou image (compté d'un groupe à l'autre) et de chaque groupe (``G1``, ``G2``, ...) à gauche de son titre (voir :ref:`overview`). Ces numéros sont ceux qui permettent d'obtenir les objets depuis la console interne (par exemple ``dl[3]``), les macros et les clients distants."
 
 msgid "Signals"
 msgstr "Signaux"

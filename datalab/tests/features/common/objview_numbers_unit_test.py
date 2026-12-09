@@ -1,13 +1,15 @@
 # Copyright (c) DataLab Platform Developers, BSD 3-Clause license, see LICENSE file.
 
 """
-Numbers of objects and groups in the object lists, and in the internal console.
+Numbers and references of objects and groups in the object lists, and in the
+internal console.
 
 Each signal, image and group item shows its number left of its title: ``dl[3]``
 (or ``get_object(3)``) returns the object numbered 3 in the current panel, and
-``select_groups([1])`` selects the group numbered G1. In the internal console,
-``dl`` lists the number, ``#UUID8`` reference and title of each object, and
-``dl["#1a2b3c4d"]`` returns the object shown with this reference.
+``select_groups([1])`` selects the group numbered G1. Its ``#UUID8`` reference is
+shown below its title (or after it, on the same line, or not at all). In the
+internal console, ``dl`` lists the number, ``#UUID8`` reference and title of each
+object, and ``dl["#1a2b3c4d"]`` returns the object shown with this reference.
 """
 
 # pylint: disable=invalid-name  # Allows short reference names like x, y, ...
@@ -169,6 +171,60 @@ def test_numbers_setting() -> None:
             assert view.are_numbers_visible()
             assert win.imagepanel.objview.are_numbers_visible()
             assert view.title_delegate.number_space() > 0
+
+
+def row_height(view: SimpleObjectTree, uuid: str) -> int:
+    """Return the height of the row of the item of an object or group"""
+    return view.visualRect(index_of(view, uuid)).height()
+
+
+def test_references_after_titles_keep_one_line_per_item() -> None:
+    """The ``#UUID8`` reference of each item is shown below its title by default
+    (two lines per item); shown after the title, items take one line, as if the
+    reference was hidden. The tooltip always gives the reference."""
+    with datalab_test_app_context(console=False) as win:
+        panel = win.signalpanel
+        view = panel.objview
+        group = panel.add_group("Group", select=True)
+        (sig,) = add_signals(panel, "Signal 1")
+        uuids = (get_uuid(group), get_uuid(sig))
+        assert view.get_reference_position() == "below"
+        two_lines = [row_height(view, uuid) for uuid in uuids]
+        view.set_reference_position("after")
+        one_line = [row_height(view, uuid) for uuid in uuids]
+        line_spacing = view.fontMetrics().lineSpacing()
+        assert all(
+            two >= one + line_spacing // 2 for one, two in zip(one_line, two_lines)
+        )
+        view.set_reference_position("hidden")
+        assert [row_height(view, uuid) for uuid in uuids] == one_line
+        for obj in (sig, group):
+            tooltip = view.get_item_from_id(get_uuid(obj)).toolTip(0)
+            assert f"#{get_title_reference(obj)}" in tooltip
+        with pytest.raises(ValueError):
+            view.set_reference_position("left")
+
+
+def test_reference_position_setting() -> None:
+    """The setting applies to the panels, live, and to object dialogs."""
+    with Conf.object_reference_position.context("after"):
+        with datalab_test_app_context(console=False) as win:
+            view = win.signalpanel.objview
+            (sig,) = add_signals(win.signalpanel, "Signal 1")
+            assert view.get_reference_position() == "after"
+            one_line = row_height(view, get_uuid(sig))
+            tree = SimpleObjectTree(None, view.objmodel)
+            assert tree.get_reference_position() == "after"
+
+            def show_below(*_args) -> list[str]:
+                Conf.object_reference_position.set("below")
+                return ["object_reference_position"]
+
+            with patch("datalab.gui.main.edit_settings", side_effect=show_below):
+                win.show_settings()
+            for panel in (win.signalpanel, win.imagepanel):
+                assert panel.objview.get_reference_position() == "below"
+            assert row_height(view, get_uuid(sig)) > one_line
 
 
 def test_console_lists_numbers_and_references() -> None:

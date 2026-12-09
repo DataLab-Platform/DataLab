@@ -92,6 +92,40 @@ class MainSettings(gds.DataSet):
     )
     _g0 = gds.EndGroup("")
 
+    g1 = gds.BeginGroup(_("Signal and image lists"))
+    show_delete_button_on_hover = gds.BoolItem(
+        "",
+        _("Show delete button when hovering list items"),
+        help=_(
+            "Show a delete button at the right of the signal, image or group under "
+            "the mouse cursor in the signal and image lists"
+        ),
+        default=True,
+    )
+    show_object_numbers = gds.BoolItem(
+        "",
+        _("Show object numbers in lists"),
+        help=_(
+            "Show the number of each signal, image and group at the left of its "
+            "title in the signal and image lists (e.g. 3 for the object returned by "
+            "dl[3] in the internal console, and G1 for the first group)"
+        ),
+        default=True,
+    )
+    object_reference_position = gds.ChoiceItem(
+        _("Object references in lists"),
+        zip(
+            Conf.object_reference_position.choices,
+            [_("Below the title"), _("After the title"), _("Hidden")],
+        ),
+        help=_(
+            "Position of the #UUID8 reference of each signal, image and group in "
+            "the signal and image lists. Showing it after the title keeps one line "
+            "per item; the reference is always given by the item tooltip."
+        ),
+    )
+    _g1 = gds.EndGroup("")
+
 
 class ConsoleSettings(gds.DataSet):
     """DataLab console settings"""
@@ -385,25 +419,6 @@ class ViewSettings(gds.DataSet):
             "Ignore information message when inserting object title as annotation label"
         ),
         default=False,
-    )
-    show_delete_button_on_hover = gds.BoolItem(
-        "",
-        _("Show delete button when hovering list items"),
-        help=_(
-            "Show a delete button at the right of the signal, image or group under "
-            "the mouse cursor in the signal and image lists"
-        ),
-        default=True,
-    )
-    show_object_numbers = gds.BoolItem(
-        "",
-        _("Show object numbers in lists"),
-        help=_(
-            "Show the number of each signal, image and group at the left of its "
-            "title in the signal and image lists (e.g. 3 for the object returned by "
-            "dl[3] in the internal console, and G1 for the first group)"
-        ),
-        default=True,
     )
     _g0 = gds.EndGroup("")
 
@@ -783,16 +798,26 @@ AI_OPTION_NAMES: frozenset[str] = frozenset(
 
 
 # Generator yielding (param, field name, dataset option) tuples
+#: Settings tabs of the options shown in another tab than the one of their
+#: category: the category remains the INI section of the option, so that the
+#: values stored by previous versions are kept
+SETTINGS_TABS: dict[str, str] = {
+    "show_delete_button_on_hover": "main",
+    "show_object_numbers": "main",
+    "object_reference_position": "main",
+}
+
+
 def _iter_conf(
     paramdict: dict[str, gds.DataSet],
 ) -> Generator[tuple[gds.DataSet, str, str], None, None]:
     """Iterate over configuration parameters"""
     options = Conf
     for category, field_names in options.fields_by_category().items():
-        if category not in paramdict:
-            continue
-        param = paramdict[category]
         for field_name in field_names:
+            param = paramdict.get(SETTINGS_TABS.get(field_name, category))
+            if param is None:
+                continue
             option = options.get_field_ui_key(field_name)
             if option is None:
                 continue
