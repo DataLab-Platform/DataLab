@@ -97,6 +97,37 @@ def test_proc_history_policy_settings_round_trip() -> None:
             getattr(Conf, name).set(value)
 
 
+def test_list_settings_in_general_tab_keep_their_storage() -> None:
+    """The settings of the signal and image lists are shown in the General tab,
+    while they remain stored in the [view] section of the configuration (where
+    previous versions stored the delete button option)."""
+    names = (
+        "show_delete_button_on_hover",
+        "show_object_numbers",
+        "object_reference_position",
+    )
+    original_values = tuple(getattr(Conf, name).get() for name in names)
+    try:
+        for name, value in zip(names, (False, False, "after")):
+            getattr(Conf, name).set(value)
+        paramdict = create_dataset_dict()
+        main, view = paramdict["main"], paramdict["view"]
+        assert tuple(getattr(main, name) for name in names) == (False, False, "after")
+        assert not any(hasattr(view, name) for name in names)
+        for name, value in zip(names, (True, True, "hidden")):
+            setattr(main, name, value)
+        datasets_to_conf(paramdict)
+        assert tuple(getattr(Conf, name).get() for name in names) == (
+            True,
+            True,
+            "hidden",
+        )
+        assert all(getattr(Conf, name).category == "view" for name in names)
+    finally:
+        for name, value in zip(names, original_values):
+            getattr(Conf, name).set(value)
+
+
 def capture_settings_screenshots():
     """Capture screenshots of each settings tab
 

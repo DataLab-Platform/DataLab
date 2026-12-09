@@ -2996,6 +2996,11 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
             if option == "show_object_numbers":
                 for panel in (self.signalpanel, self.imagepanel):
                     panel.objview.set_numbers_visible(Conf.show_object_numbers.get())
+            if option == "object_reference_position":
+                for panel in (self.signalpanel, self.imagepanel):
+                    panel.objview.set_reference_position(
+                        Conf.object_reference_position.get()
+                    )
             if option == "plot_toolbar_position":
                 for dock in self.docks.values():
                     widget = dock.widget()

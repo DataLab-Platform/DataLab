@@ -246,3 +246,48 @@ def test_text_clip_provider_leaves_room_for_view_buttons() -> None:
         assert last_painted_column(None) > 300
         assert 0 < last_painted_column(300) < 300
         view.close()
+
+
+@pytest.mark.parametrize(
+    "position, lines, shown",
+    [("after", 1, True), ("below", 2, True), ("hidden", 1, False)],
+)
+def test_item_reference_position(
+    position: str, lines: int, shown: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Show the item's own reference after its title (on the same line, so that
+    the item takes one line), below its title, or not at all."""
+    with qt_app_context():
+        view = QW.QTreeView()
+        model = QG.QStandardItemModel()
+        item = QG.QStandardItem("derivative(12345678)")
+        item.setData("87654321", TITLE_REFERENCE_ROLE)
+        model.appendRow(item)
+        view.setModel(model)
+        delegate = ClickableTitleDelegate(view, lambda reference: reference)
+        delegate.reference_position = position
+        documents: list[QG.QTextDocument] = []
+        make_document = titledelegate._make_text_document
+
+        def record_document(*args, **kwargs):
+            documents.append(make_document(*args, **kwargs))
+            return documents[-1]
+
+        monkeypatch.setattr(titledelegate, "_make_text_document", record_document)
+        option = view_item_option(view)
+        option.rect = QC.QRect(0, 0, 400, 60)
+        delegate.sizeHint(option, model.index(0, 0))
+        document = documents[-1]
+        assert ("#87654321" in document.toPlainText()) is shown
+        # The reference below the title is on a second line of the same block
+        assert document.firstBlock().layout().lineCount() == lines
+        # References of the title remain clickable on the first line
+        monkeypatch.setattr(titledelegate, "_make_text_document", make_document)
+        row = QC.QRect(0, 0, 400, view.fontMetrics().height() * lines + 4)
+        assert any(
+            delegate.anchor_at(model.index(0, 0), row, QC.QPoint(x, y), option)
+            == "12345678"
+            for y in range(row.height())
+            for x in range(0, 200, 2)
+        )
+        view.close()
