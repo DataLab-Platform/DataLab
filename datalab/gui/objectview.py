@@ -38,6 +38,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from html import escape
 from typing import TYPE_CHECKING
 
 from guidata.configtools import get_icon
@@ -120,7 +121,9 @@ class SimpleObjectTree(QW.QTreeWidget):
     when painted: they change when objects are removed or moved, and are never
     stored. The ``#UUID8`` reference of each item is shown below its title, after
     it (on the same line), or not at all (see :meth:`set_reference_position`), and
-    always in its tooltip.
+    always in its tooltip, after its whole title. When long titles make the tree
+    scroll horizontally, it keeps its horizontal position when the current item
+    changes (see :meth:`scrollTo`).
     """
 
     SIG_ITEM_DOUBLECLICKED = QC.Signal(str)
@@ -424,8 +427,11 @@ class SimpleObjectTree(QW.QTreeWidget):
         text = obj.title
         item.setText(0, text)
         reference = get_title_reference(obj)
-        # The tooltip gives the reference, whatever its position in the list
-        tooltip_parts = [f"<p style='white-space:pre'><b>#{reference}</b></p>"]
+        # The tooltip gives the whole title, which long titles may not show in
+        # the list, and the reference, whatever its position in the list
+        tooltip_parts = [
+            f"<p style='white-space:pre'><b>{escape(text)}</b><br>#{reference}</p>"
+        ]
         reference_tooltip = self.build_title_reference_tooltip(text)
         if reference_tooltip:
             tooltip_parts.append(reference_tooltip)
@@ -504,6 +510,24 @@ class SimpleObjectTree(QW.QTreeWidget):
         super().changeEvent(event)
         if event.type() in (QC.QEvent.StyleChange, QC.QEvent.FontChange):
             self.update_number_width()
+
+    # pylint: disable=invalid-name
+    def scrollTo(
+        self,
+        index: QC.QModelIndex,
+        hint: QW.QAbstractItemView.ScrollHint = QW.QAbstractItemView.EnsureVisible,
+    ) -> None:
+        """Reimplement Qt method to scroll vertically only
+
+        When long titles make the column wider than the viewport, Qt scrolls back
+        to its left edge whenever an item is made visible (e.g. after a click, or
+        when the current item changes): the horizontal position chosen by the user
+        is kept instead.
+        """
+        hbar = self.horizontalScrollBar()
+        position = hbar.value()
+        super().scrollTo(index, hint)
+        hbar.setValue(position)
 
     def populate_tree(self) -> None:
         """Populate tree with objects, keeping the selection and the current item
