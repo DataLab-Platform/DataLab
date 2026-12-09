@@ -46,6 +46,11 @@ shown below each title identifies the object permanently (e.g.
 the titles (one line per item, for compact lists) or hidden, in the
 :ref:`settings` ("General" tab, "Signal and image lists" group).
 
+When long titles make the list wider than its panel, the list scrolls
+horizontally: it keeps its horizontal position when another item is selected,
+with the mouse or the keyboard. The tooltip of each item starts with its whole
+title.
+
 .. |delete| image:: ../../../datalab/data/icons/edit/delete.svg
     :width: 24px
     :height: 24px
