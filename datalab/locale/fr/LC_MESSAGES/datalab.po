@@ -62,8 +62,8 @@ msgstr "Ouvrir l'onglet Assistant IA des préférences (fournisseur, modèle, cl
 msgid "Idle"
 msgstr "Inactif"
 
-msgid "Ask the assistant…  (Ctrl+Enter to send, Ctrl+Up/Down to navigate previous prompts)"
-msgstr "Posez une question à l'assistant…  (Ctrl+Entrée pour envoyer, Ctrl+Flèche haut/bas pour naviguer dans les questions précédentes)"
+msgid "Ask the assistant…  (Enter or Ctrl+Enter to send, Shift+Enter for a new line, Ctrl+Up/Down to navigate previous prompts)"
+msgstr "Posez une question à l'assistant…  (Entrée ou Ctrl+Entrée pour envoyer, Maj+Entrée pour un retour à la ligne, Ctrl+Flèche haut/bas pour naviguer dans les questions précédentes)"
 
 msgid "Stop"
 msgstr "Arrêter"
