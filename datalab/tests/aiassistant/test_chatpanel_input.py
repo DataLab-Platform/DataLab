@@ -24,7 +24,11 @@ def panel(
     """Keep conversation and prompt history separate from the user's data."""
     monkeypatch.setattr(chatpanel, "get_config_path", lambda name: str(tmp_path / name))
     with datalab_test_app_context(console=False, exec_loop=False) as win:
-        yield win.aiassistantpanel
+        try:
+            yield win.aiassistantpanel
+        finally:
+            # Qt retains QTest's synthetic modifiers until a modifier-free event.
+            QTest.keyRelease(win.aiassistantpanel.input_edit, QC.Qt.Key_Control)
 
 
 @pytest.mark.parametrize("key", [QC.Qt.Key_Return, QC.Qt.Key_Enter])
