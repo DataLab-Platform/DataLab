@@ -84,8 +84,11 @@ msgstr "**Envoyer** / **Arrêter** : envoyer le message courant, ou interrompre 
 msgid "The token counter on the right of the toolbar shows the context size of the last request and the cumulated usage of the conversation."
 msgstr "Le compteur de jetons à droite de la barre d'outils indique la taille du contexte de la dernière requête et la consommation cumulée de la conversation."
 
-msgid "The input box keeps a history of previously sent messages, navigable with the keyboard like a shell prompt."
-msgstr "La zone de saisie conserve un historique des messages précédemment envoyés, navigable au clavier comme dans un terminal."
+msgid "Press :kbd:`Enter` or :kbd:`Ctrl+Enter` to send a message, and :kbd:`Shift+Enter` to insert a new line. The Enter key on the numeric keypad works the same way. Shift takes precedence when combined with Ctrl, so :kbd:`Ctrl+Shift+Enter` also inserts a new line."
+msgstr "Appuyez sur :kbd:`Entrée` ou :kbd:`Ctrl+Entrée` pour envoyer un message, et sur :kbd:`Maj+Entrée` pour insérer un retour à la ligne. La touche Entrée du pavé numérique fonctionne de la même façon. Maj est prioritaire lorsqu'elle est combinée à Ctrl : :kbd:`Ctrl+Maj+Entrée` insère donc aussi un retour à la ligne."
+
+msgid "The input box keeps a history of previously sent messages, navigable with :kbd:`Ctrl+Up` and :kbd:`Ctrl+Down` like a shell prompt. Returning from the history restores the draft, including its line breaks."
+msgstr "La zone de saisie conserve un historique des messages précédemment envoyés, navigable avec :kbd:`Ctrl+Flèche haut` et :kbd:`Ctrl+Flèche bas` comme dans un terminal. Le retour depuis l'historique restaure le brouillon, y compris ses retours à la ligne."
 
 msgid "When the assistant proposes a macro, the generated code is **transient**: it is executed without cluttering the Macro panel. A **Save to Macros** link is offered after the run if you want to keep it."
 msgstr "Lorsque l'assistant propose une macro, le code généré est **temporaire** : il est exécuté sans encombrer le panneau de macros. Un lien **Enregistrer dans les macros** est proposé après l'exécution si vous souhaitez la conserver."
