@@ -5,7 +5,8 @@ Long titles in the object lists.
 
 Titles wider than the signal and image lists make them scroll horizontally: the
 lists keep this horizontal position when the current item changes, and the
-tooltip of each item gives its whole title.
+tooltip of each item gives its whole title. Tooltips show titles and metadata as
+is, even when they contain HTML special characters.
 """
 
 # pylint: disable=invalid-name  # Allows short reference names like x, y, ...
@@ -21,7 +22,7 @@ from sigima.objects import SignalObj, create_signal
 
 from datalab.gui.objectview import SimpleObjectTree
 from datalab.gui.panel.base import BaseDataPanel
-from datalab.objectmodel import get_uuid
+from datalab.objectmodel import get_title_reference, get_uuid
 from datalab.tests import datalab_test_app_context
 
 LONG_TITLE = "sample=A42_exposure=10ms_gain=12dB_temperature=21.4C_" * 8
@@ -90,3 +91,29 @@ def test_tooltip_starts_with_whole_title() -> None:
             doc = QG.QTextDocument()
             doc.setHtml(view.get_item_from_id(get_uuid(obj)).toolTip(0))
             assert doc.toPlainText().splitlines()[0] == obj.title
+
+
+def test_tooltip_shows_html_special_characters() -> None:
+    """The tooltip of each object shows the titles of its source objects and its
+    metadata items as is, even when they contain HTML special characters."""
+    with datalab_test_app_context(console=False) as win:
+        panel = win.signalpanel
+        view = panel.objview
+        x = np.linspace(0.0, 1.0, 20)
+        src = create_signal("A <B> & C", x, x)
+        src.metadata.update({"note": "<none>", "a<b>": "x & y"})
+        panel.add_object(src)
+        reference = get_title_reference(src)
+        (dst,) = add_signals(panel, f"derivative({reference})")
+
+        def tooltip_lines(obj: SignalObj) -> list[str]:
+            doc = QG.QTextDocument()
+            doc.setHtml(view.get_item_from_id(get_uuid(obj)).toolTip(0))
+            return doc.toPlainText().splitlines()
+
+        src_lines = tooltip_lines(src)
+        assert "note: <none>" in src_lines
+        assert "a<b>: x & y" in src_lines
+        assert any(
+            line.startswith(f"{reference} → A <B> & C") for line in tooltip_lines(dst)
+        )

@@ -100,7 +100,7 @@ def metadata_to_html(metadata: dict[str, Any]) -> str:
         if not key.startswith("_"):
             vlines = str(value).splitlines()
             if vlines:
-                text = f"<b>{key}:</b> {vlines[0][:100]}"
+                text = f"<b>{escape(key)}:</b> {escape(vlines[0][:100])}"
                 if len(vlines) > 1:
                     text += " [...]"
                 textlines.append(text)
@@ -410,7 +410,7 @@ class SimpleObjectTree(QW.QTreeWidget):
             )
             suffix = f" &middot; {panel_str}" if panel_str else ""
             rows.append(
-                f"<b>{reference}</b> &rarr; {obj.title} <i>({kind}{suffix})</i>"
+                f"<b>{reference}</b> &rarr; {escape(obj.title)} <i>({kind}{suffix})</i>"
             )
         if not rows:
             return ""
