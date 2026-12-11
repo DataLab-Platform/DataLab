@@ -16,7 +16,10 @@ import pytest
 from guidata import configtools
 from sigimax.utils import conf as confmod
 from sigimax.utils.conf import AppUserConfig
+from sigimax.utils.qthelpers import initialize_log_file
 
+from datalab.config import Conf
+from datalab.config.appinfo import get_config_app_name
 from datalab.config.core import DataLabShapeParam
 from datalab.config.options import DataLabOptions
 from datalab.config.persistence import (
@@ -33,6 +36,54 @@ from datalab.config.persistence import (
     save_options_to_ini,
     save_runtime_option,
 )
+from datalab.plugins.base import PLUGINS_DEFAULT_PATH
+from datalab.utils import macrorecovery, recentmacros
+
+
+def test_pytest_profile_isolated(tmp_path: Path) -> None:
+    """Collection, macro caches and log rotation leave the caller's profile alone."""
+    probe_home = os.environ.get("DATALAB_TEST_PROFILE_PROBE")
+    if probe_home is not None:
+        recentmacros.record_recent("Profile probe", "pass")
+        macrorecovery.save_pending("probe", "Profile probe", "pass")
+        log_path = Path(Conf.traceback_log_path.get())
+        log_path.write_text("test traceback", encoding="utf-8")
+        assert initialize_log_file(str(log_path))
+        assert not Path(PLUGINS_DEFAULT_PATH).is_relative_to(probe_home)
+        assert len(list(log_path.parent.glob("recent_macros*.json"))) == 2
+        assert log_path.with_suffix(".1.log").is_file()
+        return
+
+    home = tmp_path / "home"
+    profile = home / f".{get_config_app_name()}"
+    profile.mkdir(parents=True)
+    (profile / "recent_macros.json").write_text("[]", encoding="utf-8")
+    (profile / "recent_macros_pending.json").write_text("{}", encoding="utf-8")
+    (profile / ".DataLab_traceback.1.log").write_text("keep me", encoding="utf-8")
+    before = {path.name: path.read_bytes() for path in profile.iterdir()}
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "-q",
+            f"{__file__}::test_pytest_profile_isolated",
+        ],
+        cwd=Path(__file__).resolve().parents[3],
+        env=dict(
+            os.environ,
+            HOME=str(home),
+            USERPROFILE=str(home),
+            XDG_CONFIG_HOME=str(home),
+            DATALAB_TEST_PROFILE_PROBE=str(home),
+        ),
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=120,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert {path.name: path.read_bytes() for path in profile.iterdir()} == before
 
 
 class _SampleParam(gds.DataSet):
