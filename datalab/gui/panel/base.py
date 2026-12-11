@@ -247,7 +247,6 @@ class ObjectProp(QW.QWidget):
 
         # Properties tab
         self.properties = gdq.DataSetEditGroupBox("", objclass)
-        self.properties.SIG_APPLY_BUTTON_CLICKED.connect(panel.properties_changed)
         self.properties.setEnabled(False)
         self.__original_values: dict[str, Any] = {}
 
@@ -694,13 +693,15 @@ class ObjectProp(QW.QWidget):
             val2: second value
 
         Returns:
-            True if values are equal
+            True if values are equal (NaN elements of arrays being equal)
         """
+        if val1 is val2:
+            return True
         # Handle numpy arrays
         if isinstance(val1, np.ndarray) or isinstance(val2, np.ndarray):
             if not isinstance(val1, np.ndarray) or not isinstance(val2, np.ndarray):
                 return False
-            return np.array_equal(val1, val2)
+            return np.array_equal(val1, val2, equal_nan=True)
         # Handle regular comparison
         return val1 == val2
 
@@ -4071,6 +4072,14 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
         refresh plot and update object view."""
         # Get only the properties that have changed from the original values
         changed_props = self.objprop.get_changed_properties()
+        # Data arrays and metadata belong to the object shown in the Properties
+        # panel (the current object): the other selected objects keep theirs.
+        shared_props = {
+            key: value
+            for key, value in changed_props.items()
+            if not isinstance(value, (np.ndarray, dict))
+        }
+        current_obj = self.objview.get_current_object()
 
         # Apply only the changed properties to all selected objects.
         # The ``replaying()`` guard suppresses synthetic history capture.
@@ -4078,7 +4087,8 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
             for obj in self.objview.get_sel_objects(include_groups=True):
                 obj.mark_roi_as_changed()
                 # Update only the changed properties instead of all properties
-                update_dataset(obj, changed_props)
+                props = changed_props if obj is current_obj else shared_props
+                update_dataset(obj, props)
                 self.objview.update_item(get_uuid(obj))
 
         # Refresh all selected items, including non-visible ones (only_visible=False)
