@@ -4278,7 +4278,7 @@ msgid "If enabled, the aspect ratio of the image will be locked to 1:1.<br>If di
 msgstr "Si activé, le ratio d'aspect de l'image sera verrouillé à 1:1.<br>Si désactivé, le ratio d'aspect sera déterminé par la taille des pixels physiques (c'est le paramètre par défaut et recommandé)."
 
 msgid "Eliminate outliers"
-msgstr "Eliminer les bords"
+msgstr "Éliminer les valeurs aberrantes"
 
 msgid "Eliminate a percentage of the highest and lowest values<br>of the image histogram - <i>recommanded values are below 1%</i>"
 msgstr "Eliminer un pourcentage des valeurs les plus hautes et les plus basses<br>de l'histogramme de l'image - <i>les valeurs recommandées sont inférieures à 1%</i>"
