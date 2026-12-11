@@ -20,14 +20,29 @@ msgstr ""
 msgid "Requirements"
 msgstr "Prérequis"
 
-msgid "Requirements are unchanged since version 1.4.2."
-msgstr "Les prérequis sont inchangés depuis la version 1.4.2."
+msgid "**DataLab-Platform**:"
+msgstr "**DataLab-Platform** :"
+
+msgid "SigimaX ≥ 1.1.3 is required to display images containing infinite values."
+msgstr "SigimaX ≥ 1.1.3 est requis pour afficher les images contenant des valeurs infinies."
+
+msgid "**PlotPyStack**:"
+msgstr "**PlotPyStack** :"
+
+msgid "guidata ≥ 3.17.4 is required to show arrays containing infinite values in the array editor without warnings."
+msgstr "guidata ≥ 3.17.4 est requis pour afficher sans avertissement les tableaux contenant des valeurs infinies dans l'éditeur de tableaux."
 
 msgid "🛠️ Bug Fixes since version 1.4.2"
 msgstr "🛠️ Corrections de bugs depuis la version 1.4.2"
 
 msgid "**Properties of several objects (⚠️ data loss)**: when several signals or images were selected, clicking **Apply** in the **Properties** panel, e.g. to give the same LUT range to several images, also replaced the data of every selected object by the data of the object shown in the panel if this data contained NaN values, without warning: all the images became identical. Metadata edited in the **Properties** panel was also copied to every selected object, including the internal identifiers of the object shown in the panel. The other properties (title, axis labels and units, LUT range, ...) are still applied to all the selected objects, but each object now keeps its data and metadata: data or metadata edited in the **Properties** panel only apply to the object shown in it (fixes [Issue #617](https://github.com/DataLab-Platform/DataLab/issues/617))."
 msgstr "**Propriétés de plusieurs objets (⚠️ perte de données)** : lorsque plusieurs signaux ou images étaient sélectionnés, cliquer sur **Appliquer** dans le panneau **Propriétés**, par exemple pour donner la même plage de LUT à plusieurs images, remplaçait aussi, sans avertissement, les données de chaque objet sélectionné par celles de l'objet affiché dans le panneau si ces données contenaient des valeurs NaN : toutes les images devenaient identiques. Les métadonnées modifiées dans le panneau **Propriétés** étaient aussi copiées dans chaque objet sélectionné, y compris les identifiants internes de l'objet affiché dans le panneau. Les autres propriétés (titre, libellés et unités des axes, plage de LUT, ...) sont toujours appliquées à tous les objets sélectionnés, mais chaque objet conserve désormais ses données et ses métadonnées : les données ou les métadonnées modifiées dans le panneau **Propriétés** ne s'appliquent qu'à l'objet qui y est affiché (corrige [l'issue #617](https://github.com/DataLab-Platform/DataLab/issues/617))."
+
+msgid "**Images with infinite values**: an image containing infinite values but no NaN value, e.g. the result of a division by an image containing zeros, or a region of interest extracted from such a result, was not displayed: an error message ending with `ValueError: autodetected range of [-inf, inf] is not finite` was shown instead. As NaN values already were, infinite values are now displayed as 0, without modifying the image data (fixes [Issue #617](https://github.com/DataLab-Platform/DataLab/issues/617))."
+msgstr "**Images contenant des valeurs infinies** : une image contenant des valeurs infinies mais aucune valeur NaN, par exemple le résultat d'une division par une image contenant des zéros, ou une région d'intérêt extraite d'un tel résultat, n'était pas affichée : un message d'erreur se terminant par `ValueError: autodetected range of [-inf, inf] is not finite` s'affichait à la place. Comme les valeurs NaN, les valeurs infinies sont désormais affichées comme 0, sans modification des données de l'image (corrige [l'issue #617](https://github.com/DataLab-Platform/DataLab/issues/617))."
+
+msgid "**Array editor**: showing the values of an image containing infinite values, e.g. with the **Edit array contents** button of the **Properties** panel, printed warnings such as `RuntimeWarning: invalid value encountered in scalar divide` in the console and gave the same background color to all the cells. Background colors now depend on the finite values only: NaN and infinite values are shown without background color (fixes [Issue #617](https://github.com/DataLab-Platform/DataLab/issues/617))."
+msgstr "**Éditeur de tableaux** : afficher les valeurs d'une image contenant des valeurs infinies, par exemple avec le bouton **Modifier le contenu du tableau** du panneau **Propriétés**, affichait dans la console des avertissements tels que `RuntimeWarning: invalid value encountered in scalar divide` et donnait la même couleur de fond à toutes les cellules. Les couleurs de fond ne dépendent désormais que des valeurs finies : les valeurs NaN et infinies sont affichées sans couleur de fond (corrige [l'issue #617](https://github.com/DataLab-Platform/DataLab/issues/617))."
 
 msgid "**AI Assistant**: Enter now sends the prompt, as in DataLab-Web, instead of inserting a newline. Ctrl+Enter still sends, and Shift+Enter inserts a newline, including when Ctrl is held. The Enter key on the numeric keypad follows the same rules (fixes [Issue #615](https://github.com/DataLab-Platform/DataLab/issues/615))."
 msgstr "**Assistant IA** : Entrée envoie désormais le prompt, comme dans DataLab-Web, au lieu d'insérer un retour à la ligne. Ctrl+Entrée envoie toujours le message, et Maj+Entrée insère un retour à la ligne, même lorsque Ctrl est maintenue. La touche Entrée du pavé numérique suit les mêmes règles (corrige [l'issue #615](https://github.com/DataLab-Platform/DataLab/issues/615))."
@@ -40,9 +55,6 @@ msgstr "**Titres longs dans les listes de signaux et d'images** : après avoir f
 
 msgid "DataLab Version 1.4.2"
 msgstr "DataLab Version 1.4.2"
-
-msgid "**DataLab-Platform**:"
-msgstr "**DataLab-Platform** :"
 
 msgid "Sigima ≥ 1.4.2 is required to preserve fractional values when normalizing integer images."
 msgstr "Sigima ≥ 1.4.2 est requis pour préserver les valeurs fractionnaires lors de la normalisation des images entières."
@@ -247,9 +259,6 @@ msgstr "SigimaX 1.1.0 ou ultérieur est requis : il fournit les adaptateurs d'an
 
 msgid "DataLab-Capsule 0.2.x (`>= 0.2.0, < 0.3`) is required for workspace provenance recording, verification and `.dlcapsule` exchange."
 msgstr "DataLab-Capsule 0.2.x (`>= 0.2.0, < 0.3`) est requis pour l'enregistrement et la vérification de la provenance des espaces de travail ainsi que l'échange de fichiers `.dlcapsule`."
-
-msgid "**PlotPyStack**:"
-msgstr "**PlotPyStack** :"
 
 msgid "guidata 3.17.2 or later is required: it provides histogram-backed range items, module-qualified icon precedence, high-DPI pixmap helpers, and gives every window a title bar following the color theme on Windows, including the windows of plugins (closes [Issue #492](https://github.com/DataLab-Platform/DataLab/issues/492))."
 msgstr "guidata 3.17.2 ou ultérieur est requis : il fournit les éléments de plage à histogramme, la priorité des icônes qualifiées par module, les fonctions d'images haute résolution, et donne à chaque fenêtre une barre de titre suivant le thème de couleurs sous Windows, y compris aux fenêtres des plugins (corrige [Issue #492](https://github.com/DataLab-Platform/DataLab/issues/492))."
