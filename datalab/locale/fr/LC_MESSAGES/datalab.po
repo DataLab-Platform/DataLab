@@ -2301,6 +2301,45 @@ msgid "RAW image import (%d files)"
 msgstr "Importation d'image RAW (%d fichiers)"
 
 #, python-format
+msgid "indices must satisfy 0 ≤ first ≤ last ≤ %d"
+msgstr "les indices doivent vérifier 0 ≤ première ≤ dernière ≤ %d"
+
+#, python-format
+msgid "%d image(s) selected (about %s in memory)"
+msgstr "%d image(s) sélectionnée(s) (environ %s en mémoire)"
+
+msgid "First image"
+msgstr "Première image"
+
+msgid "Last image"
+msgstr "Dernière image"
+
+msgid "Selection"
+msgstr "Sélection"
+
+msgid "Image stack import"
+msgstr "Importation de pile d'images"
+
+#, python-format
+msgid "%s file of %d %s (0 to %d) of %d × %d pixels, data type %s."
+msgstr "Fichier %s de %d %s (0 à %d) de %d × %d pixels, type de données %s."
+
+#, python-format
+msgid "Spatial unit: %s."
+msgstr "Unité spatiale : %s."
+
+msgid "Inspecting image files"
+msgstr "Inspection des fichiers image"
+
+#, python-format
+msgid "This file is decoded in full (about %s of image data) before keeping only the selected images."
+msgstr "Ce fichier est décodé en entier (environ %s de données image) avant de ne conserver que les images sélectionnées."
+
+#, python-format
+msgid "Select the images to import, in the order of the file. Each image is imported with the data type %s: the memory size is indicative, processing may need more."
+msgstr "Sélectionnez les images à importer, dans l'ordre du fichier. Chaque image est importée avec le type de données %s : la taille mémoire est indicative, les traitements peuvent en nécessiter davantage."
+
+#, python-format
 msgid "Complex images cannot be exported to %s files.<br><br>Use one of the NumPy, MAT-File, text, CSV or HDF5 image formats."
 msgstr "Les images complexes ne peuvent pas être exportées dans des fichiers %s.<br><br>Utilisez l'un des formats NumPy, MAT-File, texte, CSV ou image HDF5."
 
@@ -4011,6 +4050,12 @@ msgstr "Nom du fichier HDF5 dans le titre"
 
 msgid "If enabled, the name of the HDF5 file will be used as a suffix in the title of the signal/image object."
 msgstr "Si activé, le nom du fichier HDF5 sera utilisé comme suffixe dans le titre de l'objet signal/image."
+
+msgid "Group the images of multi-image files"
+msgstr "Grouper les images des fichiers multi-images"
+
+msgid "If enabled, the images read from a multi-image file (e.g. the slices of a NIfTI volume or the pages of a TIFF stack) are added to a new group named after the file."
+msgstr "Si activé, les images lues dans un fichier multi-images (par exemple les coupes d'un volume NIfTI ou les pages d'une pile TIFF) sont ajoutées à un nouveau groupe portant le nom du fichier."
 
 msgid "Settings for computations"
 msgstr "Réglages des calculs"

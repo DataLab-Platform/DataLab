@@ -430,6 +430,11 @@ The I/O settings tab controls input/output operations:
     When enabled, the HDF5 file name is appended as a suffix to the title of the
     signal/image object.
 
+**Group the images of multi-image files**
+    When enabled (default), the images read from a file holding several images (e.g.
+    the slices of a NIfTI volume or the pages of a TIFF stack) are gathered in a new
+    group named after the file.
+
 .. _ai-assistant-settings:
 
 AI Assistant

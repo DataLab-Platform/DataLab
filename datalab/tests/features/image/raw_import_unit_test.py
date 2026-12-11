@@ -78,8 +78,12 @@ class RawLoadPanelStub:
     PANEL_STR_ID = "image"
     load_from_files = BaseDataPanel.load_from_files
     load_from_directory = BaseDataPanel.load_from_directory
+    _load_prepared_files = BaseDataPanel._load_prepared_files
     edit_import_parameters = ImagePanel.edit_import_parameters
     edit_raw_import_parameters = ImagePanel.edit_raw_import_parameters
+    edit_stack_import_parameters = ImagePanel.edit_stack_import_parameters
+    _inspect_image_stacks = staticmethod(panel_image.inspect_image_stacks)
+    groups_file_objects = ImagePanel.groups_file_objects
     apply_import_parameters = ImagePanel.apply_import_parameters
 
     def __init__(self) -> None:
@@ -234,7 +238,7 @@ def test_non_raw_import_keeps_parameter_free_path(tmp_path) -> None:
     edit.assert_not_called()
     panel.load_file.assert_called_once_with(
         filename,
-        create_group=False,
+        create_group=None,
         add_objects=True,
         import_param=None,
     )
@@ -528,16 +532,16 @@ def test_partial_failure_keeps_successful_filenames_and_params_aligned(
     assert action.kwargs["import_params"][0] is None
     assert history_param is not loaded_param
     assert panel.load_file.call_args_list == [
-        call(plain, create_group=False, add_objects=True, import_param=None),
+        call(plain, create_group=None, add_objects=True, import_param=None),
         call(
             failed,
-            create_group=False,
+            create_group=None,
             add_objects=True,
             import_param=failed_param,
         ),
         call(
             loaded,
-            create_group=False,
+            create_group=None,
             add_objects=True,
             import_param=loaded_param,
         ),
@@ -574,7 +578,7 @@ def test_history_replay_uses_recorded_params_without_dialog(tmp_path) -> None:
     edit.assert_not_called()
     panel.load_file.assert_called_once_with(
         filename,
-        create_group=False,
+        create_group=None,
         add_objects=True,
         import_param=param,
     )
@@ -633,22 +637,22 @@ def test_panel_load_helper_reads_raw_through_image_registry(tmp_path) -> None:
         apply_import_parameters=Mock(),
         selection_changed=Mock(),
     )
-    progress = SimpleNamespace(setValue=Mock(), wasCanceled=Mock(return_value=False))
     loader = getattr(BaseDataPanel, "_BaseDataPanel__load_from_file")
 
     with (
         patch.object(
-            panel_base, "CallbackWorker", side_effect=lambda callback: callback
+            panel_base,
+            "CallbackWorker",
+            side_effect=lambda callback: SimpleNamespace(
+                callback=callback,
+                was_canceled=lambda: False,
+                set_progress=lambda _value: None,
+            ),
         ),
         patch.object(
             panel_base,
             "qt_long_callback",
-            side_effect=lambda _panel, _title, callback, _show: callback(None),
-        ),
-        patch.object(
-            panel_base,
-            "create_progress_bar",
-            return_value=nullcontext(progress),
+            side_effect=lambda _panel, _title, worker, _show: worker.callback(worker),
         ),
     ):
         objects = loader(

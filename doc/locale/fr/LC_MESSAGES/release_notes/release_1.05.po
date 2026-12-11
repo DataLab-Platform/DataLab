@@ -1,0 +1,45 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) 2023, DataLab Platform Developers
+# This file is distributed under the same license as the DataLab package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Language: fr\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Version 1.5"
+msgstr "Version 1.5"
+
+msgid "DataLab Version 1.5.0"
+msgstr "DataLab Version 1.5.0"
+
+msgid "Requirements"
+msgstr "Prérequis"
+
+msgid "**DataLab-Platform**:"
+msgstr "**DataLab-Platform** :"
+
+msgid "Sigima ≥ 1.5.0 is required: it reads NIfTI images and selects the images to read in multi-image files."
+msgstr "Sigima ≥ 1.5.0 est requis : il lit les images NIfTI et sélectionne les images à lire dans les fichiers multi-images."
+
+msgid "**Third-party**:"
+msgstr "**Bibliothèques tierces** :"
+
+msgid "NiBabel ≥ 5.3 is an optional dependency, installed with the new `neuroimaging` extra (`pip install datalab-platform[neuroimaging]`) and included in the standalone version: it is required to open NIfTI images."
+msgstr "NiBabel ≥ 5.3 est une dépendance optionnelle, installée avec la nouvelle dépendance optionnelle `neuroimaging` (`pip install datalab-platform[neuroimaging]`) et incluse dans la version autonome : elle est nécessaire pour ouvrir les images NIfTI."
+
+msgid "✨ New Features"
+msgstr "✨ Nouvelles fonctionnalités"
+
+msgid "**NIfTI images**: **File > Open** of the Image panel now opens NIfTI images (`.nii` and `.nii.gz`), e.g. from medical imaging or neuroimaging, when NiBabel is installed. A 2D image opens directly. For a 3D volume, the image selection dialog of multi-image files (see below) proposes the central slice by default. Pixel values, sizes and units are those of the file, and its header information is kept in the `nifti` metadata of each image. Opening a NIfTI file does not de-identify it (closes [Issue #590](https://github.com/DataLab-Platform/DataLab/issues/590))."
+msgstr "**Images NIfTI** : **Fichier > Ouvrir** du panneau Image ouvre désormais les images NIfTI (`.nii` et `.nii.gz`), issues par exemple de l'imagerie médicale ou de la neuro-imagerie, lorsque NiBabel est installé. Une image 2D s'ouvre directement. Pour un volume 3D, la boîte de dialogue de sélection des images des fichiers multi-images (voir ci-dessous) propose la coupe centrale par défaut. Les valeurs, la taille des pixels et les unités sont celles du fichier, et les informations de son en-tête sont conservées dans la métadonnée `nifti` de chaque image. Ouvrir un fichier NIfTI ne le désidentifie pas (ferme [l'issue #590](https://github.com/DataLab-Platform/DataLab/issues/590))."
+
+msgid "**Multi-image files**: opening a file holding several images (slices of a NIfTI volume, pages of a TIFF stack, frames of an Andor SIF file or of other multi-frame formats) now shows a dialog describing the file and selecting the range of images to open, with their indicative memory size (all the images by default, except for NIfTI volumes). NIfTI, TIFF and SIF files decode only the selected images, as do SPE files and compatible GEL, NDPI and REC files when their imageio reader supports it. If a file must first be decoded in full, the dialog indicates the temporary size of its pixel data; only the selected images are kept afterward. When several such files are opened at once, each one has its own dialog, and canceling a selection skips its file. The images of a multi-image file are gathered in a group named after the file, unless the new **Group the images of multi-image files** I/O setting is disabled, and each image keeps its index in the file in its `stack` metadata. Replaying an import from the history opens the same images without asking again, and the remote control API opens them without any dialog: the selected images with an `ImageStackImportParam` parameter, all the images otherwise."
+msgstr "**Fichiers multi-images** : ouvrir un fichier contenant plusieurs images (coupes d'un volume NIfTI, pages d'une pile TIFF, trames d'un fichier Andor SIF ou d'autres formats multi-trames) affiche désormais une boîte de dialogue qui décrit le fichier et permet de sélectionner la plage d'images à ouvrir, avec leur taille mémoire indicative (toutes les images par défaut, sauf pour les volumes NIfTI). Les fichiers NIfTI, TIFF et SIF ne décodent que les images sélectionnées, comme les fichiers SPE et les fichiers GEL, NDPI et REC compatibles lorsque leur lecteur imageio le permet. Si un fichier doit être décodé en entier, la boîte de dialogue indique la taille temporaire de ses données de pixels ; seules les images sélectionnées sont ensuite conservées. Lorsque plusieurs fichiers de ce type sont ouverts en même temps, chacun a sa propre boîte de dialogue, et annuler une sélection ignore le fichier correspondant. Les images d'un fichier multi-images sont rassemblées dans un groupe portant le nom du fichier, sauf si le nouveau paramètre d'E/S **Grouper les images des fichiers multi-images** est désactivé, et chaque image conserve son indice dans le fichier dans sa métadonnée `stack`. Rejouer une importation depuis l'historique ouvre les mêmes images sans les redemander, et l'API de contrôle à distance les ouvre sans demander de sélection : les images sélectionnées avec un paramètre `ImageStackImportParam`, toutes les images sinon."
+
+msgid "**Opening files**: canceling the reading of a file now also skips the remaining files of the selection, instead of reading them one after the other; the images already read are kept."
+msgstr "**Ouverture de fichiers** : annuler la lecture d'un fichier ignore désormais aussi les fichiers restants de la sélection, au lieu de les lire l'un après l'autre ; les images déjà lues sont conservées."
