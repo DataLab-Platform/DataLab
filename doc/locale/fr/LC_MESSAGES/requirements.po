@@ -43,7 +43,7 @@ msgstr "Génération automatique d'interface graphique pour l'édition et l'affi
 msgid "PlotPy"
 msgstr ""
 
-msgid ">= 2.12.1"
+msgid ">= 2.13.0"
 msgstr ""
 
 msgid "Curve and image plotting tools for Python/Qt applications"
