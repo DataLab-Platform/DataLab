@@ -1,6 +1,6 @@
 Coverage
 NumPy >= 1.22, < 2.6
-PlotPy >= 2.12.1
+PlotPy >= 2.13.0
 PyQt5 >= 5.15.10
 PyWavelets >= 1.2, < 2.0
 SciPy >= 1.10.1, < 1.19

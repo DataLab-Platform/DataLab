@@ -14,7 +14,7 @@ The `datalab-platform` package requires the following Python modules:
       - >= 3.17.4
       - Automatic GUI generation for easy dataset editing and display
     * - PlotPy
-      - >= 2.12.1
+      - >= 2.13.0
       - Curve and image plotting tools for Python/Qt applications
     * - Sigima
       - >= 1.4.2
