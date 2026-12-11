@@ -343,7 +343,8 @@ The Images sub-tab contains settings specific to image visualizations:
     ratio is determined by the physical pixel size (default and recommended setting).
 
 **Eliminate outliers**
-    Percentage of the highest and lowest values to eliminate from the image histogram.
+    Total percentage of histogram mass to clip, split equally between the two ends.
+    This adjusts the display contrast without changing image data.
     Recommended values are below 1%.
 
 **Autoscale margin**

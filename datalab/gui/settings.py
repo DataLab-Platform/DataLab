@@ -511,8 +511,9 @@ class ViewSettings(gds.DataSet):
         min=0.0,
         max=100.0,
         help=_(
-            "Eliminate a percentage of the highest and lowest values<br>"
-            "of the image histogram - <i>recommanded values are below 1%</i>"
+            "Adjust contrast by clipping a percentage of the histogram mass<br>"
+            "at both ends, without changing the image data.<br>"
+            "<i>Recommended values are below 1%</i>"
         ),
     )
     ima_autoscale_margin_percent = gds.FloatItem(

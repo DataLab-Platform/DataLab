@@ -434,10 +434,10 @@ msgid "When enabled, the aspect ratio of images is locked to 1:1. When disabled,
 msgstr "Si le réglage est activé, le rapport d'aspect des images est verrouillé à 1:1. Lorsque désactivé, le rapport d'aspect est déterminé par la taille physique du pixel (paramètre par défaut et recommandé)."
 
 msgid "**Eliminate outliers**"
-msgstr "**Éliminer les valeurs aberrantes**"
+msgstr "**Écrêter les extrêmes**"
 
-msgid "Percentage of the highest and lowest values to eliminate from the image histogram. Recommended values are below 1%."
-msgstr "Pourcentage des valeurs les plus élevées et les plus basses à éliminer de l'histogramme de l'image. Les valeurs recommandées sont inférieures à 1 %."
+msgid "Total percentage of histogram mass to clip, split equally between the two ends. This adjusts the display contrast without changing image data. Recommended values are below 1%."
+msgstr "Pourcentage total de la masse de l'histogramme à écarter, réparti à parts égales entre les deux extrémités. Ce réglage ajuste le contraste sans modifier les pixels. Les valeurs recommandées sont inférieures à 1 %."
 
 #, python-format
 msgid "Percentage of margin to add around data when auto-scaling image plots (default: 1%). Set to 0% for no margin (exact data bounds)."
