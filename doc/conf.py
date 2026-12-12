@@ -112,8 +112,23 @@ def get_empty_intersphinx_inventory() -> str:
     return path
 
 
+#: Announcement banner shared by the websites of the DataLab Platform projects,
+#: published from https://github.com/DataLab-Platform/announcement (an empty
+#: fragment shows no banner): it can be changed without rebuilding this site
+ANNOUNCEMENT_URL = "https://datalab-platform.com/announcement/{language}.html"
+
+
+def set_announcement(app, config):
+    """Show the shared announcement banner in the language of the documentation."""
+    language = "fr" if (config.language or "").startswith("fr") else "en"
+    config.html_theme_options["announcement"] = ANNOUNCEMENT_URL.format(
+        language=language
+    )
+
+
 def setup(app):
     """Setup function for Sphinx."""
+    app.connect("config-inited", set_announcement)
     app.connect("builder-inited", compress_tutorials_data)
     app.connect("doctree-resolved", open_datalab_web_links_in_new_tab)
     app.connect("doctree-resolved", size_latex_icons)
