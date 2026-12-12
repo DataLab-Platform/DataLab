@@ -17,11 +17,11 @@ msgid "Open Source Experience 2026"
 msgstr ""
 
 #, python-format
-msgid "Pierre Raybaut will present **DataLab Web: open source scientific platform with a local AI assistant, 100% in-browser** at `Open Source Experience 2026 <https://www.opensource-experience.com/fr/programme-2026>`_."
-msgstr "Pierre Raybaut présentera **DataLab Web : plateforme scientifique open source avec Assistant IA local, 100 % navigateur** à `Open Source Experience 2026 <https://www.opensource-experience.com/fr/programme-2026>`_."
+msgid "Pierre Raybaut presented **DataLab Web: open source scientific platform with a local AI assistant, 100% in-browser** at `Open Source Experience 2026 <https://www.opensource-experience.com/fr/programme-2026>`_."
+msgstr "Pierre Raybaut a présenté **DataLab Web : plateforme scientifique open source avec Assistant IA local, 100 % navigateur** à `Open Source Experience 2026 <https://www.opensource-experience.com/fr/programme-2026>`_."
 
-msgid "The talk will include demonstrations of DataLab Web and its AI assistant, as well as feedback on practical constraints and NLnet funding."
-msgstr "La conférence comprendra des démonstrations de DataLab Web et de son assistant IA, ainsi qu'un retour d'expérience sur les contraintes pratiques et le financement NLnet."
+msgid "The talk included demonstrations of DataLab Web and its AI assistant, as well as feedback on practical constraints and NLnet funding."
+msgstr "La conférence comprenait des démonstrations de DataLab Web et de son assistant IA, ainsi qu'un retour d'expérience sur les contraintes pratiques et le financement NLnet."
 
 msgid "Try DataLab Web"
 msgstr "Essayer DataLab Web"
@@ -86,8 +86,8 @@ msgstr "**Un moteur découplé, validé et traçable.** Le même, sur le poste e
 msgid "**DataLab, a station for supervising AI.** AI orchestrates; DataLab computes with validated functions and shows every step; the human expresses the need, validates and takes responsibility for the results."
 msgstr "**DataLab, poste de supervision de l'IA.** L'IA orchestre ; DataLab calcule avec des fonctions validées et montre chaque étape ; l'humain exprime le besoin, valide et assume les résultats."
 
-msgid "Slides and Videos"
-msgstr "Diapos et vidéos"
+msgid "Replay"
+msgstr ""
 
-msgid "The slides and the videos of the demonstrations will be published on this page after the talk."
-msgstr "Les diapos et les vidéos des démonstrations seront publiées sur cette page après la conférence."
+msgid "The video replay of the talk will be published by Open Source Experience in January 2027. It will be linked from this page as soon as it is available."
+msgstr "Le replay vidéo de la conférence sera publié par Open Source Experience en janvier 2027. Il sera accessible depuis cette page dès sa mise en ligne."
