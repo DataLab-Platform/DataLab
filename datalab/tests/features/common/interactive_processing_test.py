@@ -40,7 +40,7 @@ from sigima.proc.image import RadialProfileParam
 from sigima.tools.signal import fitting
 from sigima.tools.signal.pulse import GaussianModel, LegacyPeakParameterizationError
 
-from datalab.adapters_metadata.common import ResultData
+from datalab.adapters_metadata.common import ResultData, ResultRow
 from datalab.config import Conf
 from datalab.env import execenv
 from datalab.gui.newobject import (
@@ -56,7 +56,7 @@ from datalab.gui.processor.base import (
     extract_processing_parameters,
 )
 from datalab.gui.processor.catcher import CompOut
-from datalab.objectmodel import get_short_uuid, get_uuid
+from datalab.objectmodel import get_number, get_uuid
 from datalab.tests import datalab_test_app_context
 
 
@@ -362,11 +362,7 @@ def test_analysis_persistence_failure_is_isolated_per_object() -> None:
                 original_append(rdata, adapter, obj)
                 appended.append((adapter, obj))
                 if obj is first:
-                    first_append_lengths = (
-                        len(rdata.results),
-                        len(rdata.ylabels),
-                        len(rdata.short_ids),
-                    )
+                    first_append_lengths = (len(rdata.results), len(rdata.rows))
                     raise RuntimeError("Expected persistence error")
 
             stats_func = processor.get_feature("stats").function
@@ -394,12 +390,16 @@ def test_analysis_persistence_failure_is_isolated_per_object() -> None:
             assert extract_analysis_parameters(first) is None
             assert extract_analysis_parameters(second) is not None
             second_adapter = appended[1][0]
-            second_short_uuid = get_short_uuid(second)
             assert result.results == [second_adapter]
-            assert result.ylabels == [
-                f"{second_adapter.func_name}({second_short_uuid})"
+            assert result.rows == [
+                ResultRow(
+                    get_number(second),
+                    get_uuid(second),
+                    second.title,
+                    "",
+                    second_adapter.func_name,
+                )
             ]
-            assert result.short_ids == [second_short_uuid]
             error_calls = [
                 call for call in show_error.call_args_list if call.args[1] == "error"
             ]

@@ -34,7 +34,7 @@ msgstr "Langage de programmation Python"
 msgid "guidata"
 msgstr ""
 
-msgid ">= 3.17.3"
+msgid ">= 3.17.4"
 msgstr ""
 
 msgid "Automatic GUI generation for easy dataset editing and display"
@@ -43,7 +43,7 @@ msgstr "Génération automatique d'interface graphique pour l'édition et l'affi
 msgid "PlotPy"
 msgstr ""
 
-msgid ">= 2.12.1"
+msgid ">= 2.13.0"
 msgstr ""
 
 msgid "Curve and image plotting tools for Python/Qt applications"
@@ -61,7 +61,7 @@ msgstr "Moteur de calcul scientifique pour signaux 1D et images 2D, faisant part
 msgid "SigimaX"
 msgstr ""
 
-msgid ">= 1.1.2"
+msgid ">= 1.1.3"
 msgstr ""
 
 msgid "Reusable GUI components and application utilities, part of the DataLab platform for signal and image processing"

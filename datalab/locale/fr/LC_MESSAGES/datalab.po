@@ -16,6 +16,12 @@ msgstr "Échec de la désérialisation des paramètres d'analyse depuis le forma
 msgid "Results"
 msgstr "Résultats"
 
+msgid "Object"
+msgstr "Objet"
+
+msgid "Function"
+msgstr "Fonction"
+
 msgid "Marker"
 msgstr "Marqueur"
 
@@ -56,8 +62,8 @@ msgstr "Ouvrir l'onglet Assistant IA des préférences (fournisseur, modèle, cl
 msgid "Idle"
 msgstr "Inactif"
 
-msgid "Ask the assistant…  (Ctrl+Enter to send, Ctrl+Up/Down to navigate previous prompts)"
-msgstr "Posez une question à l'assistant…  (Ctrl+Entrée pour envoyer, Ctrl+Flèche haut/bas pour naviguer dans les questions précédentes)"
+msgid "Ask the assistant…  (Enter or Ctrl+Enter to send, Shift+Enter for a new line, Ctrl+Up/Down to navigate previous prompts)"
+msgstr "Posez une question à l'assistant…  (Entrée ou Ctrl+Entrée pour envoyer, Maj+Entrée pour un retour à la ligne, Ctrl+Flèche haut/bas pour naviguer dans les questions précédentes)"
 
 msgid "Stop"
 msgstr "Arrêter"
@@ -1275,8 +1281,10 @@ msgid ""
 "---------------------------\n"
 "You can access the main window with the 'dl' variable.\n"
 "Example:\n"
+"  dl  # lists the objects of the current panel\n"
 "  o = dl.get_object()  # returns currently selected object\n"
-"  o = dl[1]  # returns object number 1\n"
+"  o = dl[1]  # returns object number 1 (numbers are shown in the lists)\n"
+"  o = dl['#1a2b3c4d']  # returns object which reference is #1a2b3c4d\n"
 "  o = dl['My image']  # returns object which title is 'My image'\n"
 "  o.data  # returns object data\n"
 "Modules imported at startup: os, sys, os.path as osp, time, numpy as np, scipy.signal as sps, scipy.ndimage as spi"
@@ -1285,8 +1293,10 @@ msgstr ""
 "--------------------------------------\n"
 "Vous pouvez accéder à la fenêtre principale avec la variable 'dl'.\n"
 "Exemples :\n"
+"  dl  # liste les objets du panneau courant\n"
 "  o = dl.get_object()  # retourne l'objet actuellement sélectionné\n"
-"  o = dl[1]  # retourne l'objet numéro 1\n"
+"  o = dl[1]  # retourne l'objet numéro 1 (les numéros sont affichés dans les listes)\n"
+"  o = dl['#1a2b3c4d']  # retourne l'objet dont la référence est #1a2b3c4d\n"
 "  o = dl['Mon image']  # retourne l'objet dont le titre est 'Mon image'\n"
 "  o.data  # retourne les données de l'objet\n"
 "Modules importés au démarrage : os, sys, os.path as osp, time, numpy as np, scipy.signal as sps, scipy.ndimage as spi"
@@ -3908,6 +3918,9 @@ msgstr "Échec de l'exportation de la grille de ROI : {0}"
 msgid "Settings for main window and general features"
 msgstr "Réglages de la fenêtre principale et des fonctionnalités générales"
 
+msgid "Signal and image lists"
+msgstr "Listes de signaux et d'images"
+
 msgid "Color mode"
 msgstr "Thème de couleur"
 
@@ -4171,6 +4184,27 @@ msgstr "Afficher un bouton de suppression au survol des éléments des listes"
 msgid "Show a delete button at the right of the signal, image or group under the mouse cursor in the signal and image lists"
 msgstr "Afficher un bouton de suppression à droite du signal, de l'image ou du groupe situé sous le curseur de la souris, dans les listes de signaux et d'images"
 
+msgid "Show object numbers in lists"
+msgstr "Afficher les numéros des objets dans les listes"
+
+msgid "Show the number of each signal, image and group at the left of its title in the signal and image lists (e.g. 3 for the object returned by dl[3] in the internal console, and G1 for the first group)"
+msgstr "Afficher le numéro de chaque signal, image et groupe à gauche de son titre, dans les listes de signaux et d'images (par exemple 3 pour l'objet retourné par dl[3] dans la console interne, et G1 pour le premier groupe)"
+
+msgid "Object references in lists"
+msgstr "Référence des objets dans les listes"
+
+msgid "Below the title"
+msgstr "Sous le titre"
+
+msgid "After the title"
+msgstr "Après le titre"
+
+msgid "Hidden"
+msgstr "Masquée"
+
+msgid "Position of the #UUID8 reference of each signal, image and group in the signal and image lists. Showing it after the title keeps one line per item; the reference is always given by the item tooltip."
+msgstr "Position de la référence #UUID8 de chaque signal, image et groupe dans les listes de signaux et d'images. L'afficher après le titre conserve une seule ligne par élément ; l'info-bulle de chaque élément donne toujours sa référence."
+
 msgid "Signals"
 msgstr "Signaux"
 
@@ -4244,10 +4278,10 @@ msgid "If enabled, the aspect ratio of the image will be locked to 1:1.<br>If di
 msgstr "Si activé, le ratio d'aspect de l'image sera verrouillé à 1:1.<br>Si désactivé, le ratio d'aspect sera déterminé par la taille des pixels physiques (c'est le paramètre par défaut et recommandé)."
 
 msgid "Eliminate outliers"
-msgstr "Eliminer les bords"
+msgstr "Écrêter les extrêmes"
 
-msgid "Eliminate a percentage of the highest and lowest values<br>of the image histogram - <i>recommanded values are below 1%</i>"
-msgstr "Eliminer un pourcentage des valeurs les plus hautes et les plus basses<br>de l'histogramme de l'image - <i>les valeurs recommandées sont inférieures à 1%</i>"
+msgid "Adjust contrast by clipping a percentage of the histogram mass<br>at both ends, without changing the image data.<br><i>Recommended values are below 1%</i>"
+msgstr "Ajuster le contraste en écartant une fraction de la masse de l'histogramme<br>à chaque extrémité, sans modifier les pixels.<br><i>Les valeurs recommandées sont inférieures à 1 %</i>"
 
 msgid "Percentage of margin to add around data when auto-scaling image plots.<br>A value of 0.2&#37; adds a small margin for better visualization.<br>Set to 0&#37; for no margin (exact data bounds)."
 msgstr "Pourcentage de marge à ajouter autour des données lors du redimensionnement automatique des graphiques d'images.<br>Une valeur de 0,2 % ajoute une petite marge pour une meilleure visualisation.<br>Réglez sur 0 % pour aucune marge (limites exactes des données)."
