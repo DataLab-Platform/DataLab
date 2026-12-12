@@ -224,18 +224,8 @@ html_favicon = "_static/favicon.ico"
 html_show_sourcelink = False
 templates_path = ["_templates"]
 if "language=fr" in sys.argv:
-    ann = (
-        "Retrouvez DataLab en conférence à "
-        "<a href='https://datalab-platform.com/fr/outreach/osxp2026.html'>"
-        "OSXP 2026</a> (9 décembre)."
-    )
     catalog_link_name = "Catalogue de plugins"
 else:
-    ann = (
-        "Meet DataLab at the "
-        "<a href='https://datalab-platform.com/en/outreach/osxp2026.html'>"
-        "OSXP 2026 talk</a> (December 9)."
-    )
     catalog_link_name = "Plugin catalog"
 html_theme_options = {
     "show_toc_level": 2,
@@ -266,7 +256,6 @@ html_theme_options = {
             "attributes": {"target": "_blank"},
         },
     ],
-    "announcement": ann,
 }
 html_static_path = ["_static"]
 
