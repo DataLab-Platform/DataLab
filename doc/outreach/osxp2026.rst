@@ -5,12 +5,12 @@ Open Source Experience 2026
     :description: DataLab Web presentation at Open Source Experience 2026 in Paris
     :keywords: DataLab, DataLab Web, Open Source Experience, OSXP, 2026, Paris, AI assistant
 
-Pierre Raybaut will present **DataLab Web: open source scientific platform with
+Pierre Raybaut presented **DataLab Web: open source scientific platform with
 a local AI assistant, 100% in-browser** at `Open Source Experience 2026
 <https://www.opensource-experience.com/fr/programme-2026>`_.
 
-The talk will include demonstrations of DataLab Web and its AI assistant, as
-well as feedback on practical constraints and NLnet funding.
+The talk included demonstrations of DataLab Web and its AI assistant, as well
+as feedback on practical constraints and NLnet funding.
 
 Try DataLab Web
 ---------------
@@ -50,8 +50,8 @@ Key Messages
   with validated functions and shows every step; the human expresses the need,
   validates and takes responsibility for the results.
 
-Slides and Videos
------------------
+Replay
+------
 
-The slides and the videos of the demonstrations will be published on this page
-after the talk.
+The video replay of the talk will be published by Open Source Experience in
+January 2027. It will be linked from this page as soon as it is available.
