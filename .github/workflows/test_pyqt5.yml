@@ -49,6 +49,7 @@ jobs:
       with:
         # PyQt5 5.15.12 crashes when creating a QGuiApplication on Linux
         qt-binding: "PyQt5 != 5.15.12"
+        extras: neuroimaging
         packages: ruff pytest httpx pyyaml
     - name: Lint with Ruff
       run: ruff check --output-format=github datalab
