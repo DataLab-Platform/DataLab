@@ -33,7 +33,6 @@ from datalab.utils.qthelpers import (
     qt_try_loadsave_file,
     save_restore_stds,
 )
-from datalab.widgets.codecompleter import PythonCompleter
 from datalab.widgets.findreplace import FindReplaceBar
 
 if TYPE_CHECKING:
@@ -438,9 +437,6 @@ class MacroPanel(AbstractPanel, DockableWidgetMixin):
         """
         self.__macros.append(obj)
         number = self.tabwidget.add_tab(obj)
-        # Attach Python autocompletion to the editor of this new macro.
-        # Stored on the macro itself to keep it alive for the editor's lifetime.
-        obj.completer = PythonCompleter(obj.editor)  # type: ignore[attr-defined]
         self.SIG_OBJECT_ADDED.emit()
         self.tabwidget.set_current_number(number)
         # Try to restore the previously-active tab once its macro is loaded.
@@ -457,6 +453,8 @@ class MacroPanel(AbstractPanel, DockableWidgetMixin):
 
     def remove_all_objects(self) -> None:
         """Remove all objects"""
+        for macro in self.__macros:
+            macro.stop_and_wait()
         # Note: the autosave/recovery cache is intentionally NOT cleared here,
         # so that closing DataLab (which calls ``reset_all`` → this method)
         # without saving the workspace preserves unsaved macros for the next
@@ -1045,6 +1043,7 @@ class MacroPanel(AbstractPanel, DockableWidgetMixin):
         if choice == QW.QMessageBox.StandardButton.Yes:
             macro = self.get_macro(number_or_title)
             if macro is not None:
+                macro.stop_and_wait()
                 macro.clear_autosave()
             self.tabwidget.remove_tab(number_or_title)
             self.__macros.pop(number_or_title - 1)

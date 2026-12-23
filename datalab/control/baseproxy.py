@@ -32,6 +32,8 @@ import guidata.dataset as gds
 import numpy as np
 from sigima import ImageObj, SignalObj
 
+from datalab.objectmodel import get_short_uuid
+
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
@@ -61,12 +63,15 @@ class AbstractDLControl(abc.ABC):
         return super().__repr__()
 
     def __repr__(self) -> str:
-        """Return object representation"""
+        """Return object representation: the number (as shown in the signal and
+        image lists), ``#UUID8`` reference and title of each object of the current
+        panel"""
         titles = self.get_object_titles()
         uuids = self.get_object_uuids()
         text = f"{str(self)} (DataLab, {len(titles)} items):\n"
-        for uuid, title in zip(uuids, titles):
-            text += f"  {uuid}: {title}\n"
+        width = len(str(len(titles)))
+        for number, (uuid, title) in enumerate(zip(uuids, titles), start=1):
+            text += f"  {number:>{width}}  #{get_short_uuid(uuid)}  {title}\n"
         return text
 
     def __bool__(self) -> bool:
@@ -513,8 +518,9 @@ class AbstractDLControl(abc.ABC):
         """Get object (signal/image) from index.
 
         Args:
-            nb_id_title: Object number, or object id, or object title.
-             Defaults to None (current object).
+            nb_id_title: Object number (as shown in the signal and image lists),
+             object UUID or ``#UUID8`` reference, or object title. Defaults to
+             None (current object).
             panel: Panel name. Defaults to None (current panel).
 
         Returns:
@@ -553,8 +559,9 @@ class AbstractDLControl(abc.ABC):
         """Get plot item shapes associated to object (signal/image).
 
         Args:
-            nb_id_title: Object number, or object id, or object title.
-             Defaults to None (current object).
+            nb_id_title: Object number (as shown in the signal and image lists),
+             object UUID or ``#UUID8`` reference, or object title. Defaults to
+             None (current object).
             panel: Panel name. Defaults to None (current panel).
 
         Returns:

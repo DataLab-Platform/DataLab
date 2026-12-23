@@ -70,8 +70,14 @@ The panel is made of a toolbar, the conversation view and an input box:
 - The token counter on the right of the toolbar shows the context size of the
   last request and the cumulated usage of the conversation.
 
-The input box keeps a history of previously sent messages, navigable with the
-keyboard like a shell prompt.
+Press :kbd:`Enter` or :kbd:`Ctrl+Enter` to send a message, and
+:kbd:`Shift+Enter` to insert a new line. The Enter key on the numeric keypad
+works the same way. Shift takes precedence when combined with Ctrl, so
+:kbd:`Ctrl+Shift+Enter` also inserts a new line.
+
+The input box keeps a history of previously sent messages, navigable with
+:kbd:`Ctrl+Up` and :kbd:`Ctrl+Down` like a shell prompt. Returning from the
+history restores the draft, including its line breaks.
 
 When the assistant proposes a macro, the generated code is **transient**: it is
 executed without cluttering the Macro panel. A **Save to Macros** link is offered

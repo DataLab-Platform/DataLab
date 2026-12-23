@@ -386,8 +386,9 @@ class LocalProxy(BaseProxy):
         """Get object (signal/image) from index.
 
         Args:
-            nb_id_title: Object number, or object id, or object title.
-             Defaults to None (current object)
+            nb_id_title: Object number (as shown in the signal and image lists),
+             object UUID or ``#UUID8`` reference, or object title. Defaults to
+             None (current object)
             panel: Panel name. Defaults to None (current panel)
 
         Returns:
@@ -406,8 +407,9 @@ class LocalProxy(BaseProxy):
         """Get plot item shapes associated to object (signal/image).
 
         Args:
-            nb_id_title: Object number, or object id, or object title.
-             Defaults to None (current object)
+            nb_id_title: Object number (as shown in the signal and image lists),
+             object UUID or ``#UUID8`` reference, or object title. Defaults to
+             None (current object)
             panel: Panel name. Defaults to None (current panel)
 
         Returns:

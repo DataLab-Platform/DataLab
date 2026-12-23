@@ -189,7 +189,8 @@ class AIAssistantPanel(QW.QWidget, DockableWidgetMixin):
         self.input_edit = QW.QPlainTextEdit()
         self.input_edit.setPlaceholderText(
             _(
-                "Ask the assistant…  (Ctrl+Enter to send, "
+                "Ask the assistant…  (Enter or Ctrl+Enter to send, "
+                "Shift+Enter for a new line, "
                 "Ctrl+Up/Down to navigate previous prompts)"
             )
         )
@@ -224,19 +225,23 @@ class AIAssistantPanel(QW.QWidget, DockableWidgetMixin):
     def eventFilter(  # noqa: N802 - Qt API  pylint: disable=invalid-name
         self, obj: QC.QObject, event: QC.QEvent
     ) -> bool:
-        """Handle Ctrl+Enter to send and Ctrl+Up/Down to browse history."""
+        """Handle Enter to send, Shift+Enter for newlines and prompt history."""
         if obj is self.input_edit and event.type() == QC.QEvent.KeyPress:
             key = event.key()
             mods = event.modifiers()
             if key == QC.Qt.Key_Escape and self._worker is not None:
                 self._on_stop()
                 return True
-            if (
-                key in (QC.Qt.Key_Return, QC.Qt.Key_Enter)
-                and mods & QC.Qt.ControlModifier
-            ):
-                self._on_send()
-                return True
+            if key in (QC.Qt.Key_Return, QC.Qt.Key_Enter):
+                enter_mods = mods & ~QC.Qt.KeypadModifier
+                if enter_mods in (QC.Qt.NoModifier, QC.Qt.ControlModifier):
+                    self._on_send()
+                    return True
+                if enter_mods == (QC.Qt.ControlModifier | QC.Qt.ShiftModifier):
+                    # Qt does not insert a newline for Ctrl+Shift+Enter itself.
+                    self.input_edit.insertPlainText("\n")
+                    self._input_history.reset_navigation()
+                    return True
             if mods & QC.Qt.ControlModifier and key == QC.Qt.Key_Up:
                 self._navigate_input_history(forward=False)
                 return True

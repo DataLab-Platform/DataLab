@@ -38,6 +38,7 @@ from __future__ import annotations
 import os
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
+from html import escape
 from typing import TYPE_CHECKING
 
 from guidata.configtools import get_icon
@@ -50,12 +51,14 @@ from datalab.config import Conf, _
 from datalab.objectmodel import (
     ObjectGroup,
     find_title_references,
+    get_number,
     get_title_reference,
     get_uuid,
     resolve_title_references,
 )
 from datalab.utils.qthelpers import block_signals, event_pos, view_item_option
 from datalab.widgets.titledelegate import (
+    REFERENCE_POSITIONS,
     TITLE_REFERENCE_ROLE,
     ClickableTitleDelegate,
 )
@@ -97,7 +100,7 @@ def metadata_to_html(metadata: dict[str, Any]) -> str:
         if not key.startswith("_"):
             vlines = str(value).splitlines()
             if vlines:
-                text = f"<b>{key}:</b> {vlines[0][:100]}"
+                text = f"<b>{escape(key)}:</b> {escape(vlines[0][:100])}"
                 if len(vlines) > 1:
                     text += " [...]"
                 textlines.append(text)
@@ -110,7 +113,18 @@ def metadata_to_html(metadata: dict[str, Any]) -> str:
 
 
 class SimpleObjectTree(QW.QTreeWidget):
-    """Base object handling panel list widget, object (sig/ima) lists"""
+    """Base object handling panel list widget, object (sig/ima) lists
+
+    The number of each object (``1`` to ``N`` in the panel, whatever its group) and
+    of each group (``G1`` to ``Gn``) is shown before its icon, unless hidden (see
+    :meth:`set_numbers_visible`). These numbers are positions, given by the model
+    when painted: they change when objects are removed or moved, and are never
+    stored. The ``#UUID8`` reference of each item is shown below its title, after
+    it (on the same line), or not at all (see :meth:`set_reference_position`), and
+    always in its tooltip, after its whole title. When long titles make the tree
+    scroll horizontally, it keeps its horizontal position when the current item
+    changes (see :meth:`scrollTo`).
+    """
 
     SIG_ITEM_DOUBLECLICKED = QC.Signal(str)
     SIG_CONTEXT_MENU = QC.Signal(QC.QPoint)
@@ -128,6 +142,8 @@ class SimpleObjectTree(QW.QTreeWidget):
             self, self.get_title_reference_display
         )
         self.setItemDelegateForColumn(0, self.title_delegate)
+        self.set_numbers_visible(Conf.show_object_numbers.get())
+        self.title_delegate.reference_position = Conf.object_reference_position.get()
         self.viewport().setMouseTracking(True)
         # Hover events let the view flag the hovered item, whatever the Qt style
         self.viewport().setAttribute(QC.Qt.WA_Hover, True)
@@ -166,6 +182,80 @@ class SimpleObjectTree(QW.QTreeWidget):
             index = model.get_title_reference_index()
             self.__title_reference_indexes[id(model)] = index
         return index.get(reference, [])
+
+    def set_numbers_visible(self, visible: bool) -> None:
+        """Show or hide the numbers of objects and groups
+
+        Args:
+            visible: True to show the numbers
+        """
+        provider = self.get_number_text if visible else None
+        self.title_delegate.number_provider = provider
+        self.update_number_width()
+        if self.topLevelItemCount():
+            self.resize_title_column()
+        self.viewport().update()
+
+    def are_numbers_visible(self) -> bool:
+        """Return True if the numbers of objects and groups are shown"""
+        return self.title_delegate.number_provider is not None
+
+    def set_reference_position(self, position: str) -> None:
+        """Set the position of the ``#UUID8`` reference of objects and groups
+
+        Args:
+            position: ``"below"`` (below the title), ``"after"`` (after the title,
+             on the same line) or ``"hidden"``
+
+        Raises:
+            ValueError: if the position is unknown
+        """
+        if position not in REFERENCE_POSITIONS:
+            raise ValueError(f"Invalid reference position: {position!r}")
+        self.title_delegate.reference_position = position
+        # Row heights depend on the position: lay the items out again
+        self.doItemsLayout()
+        if self.topLevelItemCount():
+            self.resize_title_column()
+        self.viewport().update()
+
+    def get_reference_position(self) -> str:
+        """Return the position of the ``#UUID8`` reference of objects and groups
+        (see :meth:`set_reference_position`)"""
+        return self.title_delegate.reference_position
+
+    def get_number_text(self, index: QC.QModelIndex) -> str:
+        """Return the number shown for an item: ``3`` for the third object of the
+        model (``dl[3]`` in the internal console), ``G1`` for the first group
+
+        Args:
+            index: model index of the item
+
+        Returns:
+            Number text, empty if the item is not in the model
+        """
+        try:
+            obj = self.objmodel.get_object_or_group(index.data(QC.Qt.UserRole))
+        except KeyError:
+            # The tree may hold items missing from the model (see update_tree)
+            return ""
+        if isinstance(obj, ObjectGroup):
+            return f"G{get_number(obj)}"
+        return str(get_number(obj))
+
+    def update_number_width(self) -> None:
+        """Fit the space of the numbers to the largest numbers of objects and
+        groups"""
+        if not self.are_numbers_visible():
+            self.title_delegate.number_width = 0
+            return
+        obj_digits = len(str(len(self.objmodel)))
+        group_digits = len(str(len(self.objmodel.get_groups())))
+        metrics = self.fontMetrics()
+        self.title_delegate.number_width = max(
+            metrics.horizontalAdvance("0" * obj_digits),
+            metrics.horizontalAdvance("G" + "0" * group_digits),
+        )
 
     def __str__(self) -> str:
         """Return string representation"""
@@ -320,7 +410,7 @@ class SimpleObjectTree(QW.QTreeWidget):
             )
             suffix = f" &middot; {panel_str}" if panel_str else ""
             rows.append(
-                f"<b>{reference}</b> &rarr; {obj.title} <i>({kind}{suffix})</i>"
+                f"<b>{reference}</b> &rarr; {escape(obj.title)} <i>({kind}{suffix})</i>"
             )
         if not rows:
             return ""
@@ -336,7 +426,12 @@ class SimpleObjectTree(QW.QTreeWidget):
         """Update item"""
         text = obj.title
         item.setText(0, text)
-        tooltip_parts: list[str] = []
+        reference = get_title_reference(obj)
+        # The tooltip gives the whole title, which long titles may not show in
+        # the list, and the reference, whatever its position in the list
+        tooltip_parts = [
+            f"<p style='white-space:pre'><b>{escape(text)}</b><br>#{reference}</p>"
+        ]
         reference_tooltip = self.build_title_reference_tooltip(text)
         if reference_tooltip:
             tooltip_parts.append(reference_tooltip)
@@ -346,7 +441,7 @@ class SimpleObjectTree(QW.QTreeWidget):
                 tooltip_parts.append(meta_tooltip)
         item.setToolTip(0, "".join(tooltip_parts))
         item.setData(0, QC.Qt.UserRole, get_uuid(obj))
-        item.setData(0, TITLE_REFERENCE_ROLE, get_title_reference(obj))
+        item.setData(0, TITLE_REFERENCE_ROLE, reference)
 
     def handle_title_reference_click(self, reference: str) -> None:
         """Handle a click on a title-reference hyperlink. Default implementation
@@ -408,10 +503,31 @@ class SimpleObjectTree(QW.QTreeWidget):
     # pylint: disable=invalid-name
     def changeEvent(self, event: QC.QEvent) -> None:
         """Reimplement Qt method to keep hover events after a style change (some
-        styles disable them when unpolishing item views)"""
+        styles disable them when unpolishing item views), and to fit the space of
+        the numbers to the new font or style"""
         if event.type() == QC.QEvent.StyleChange:
             self.viewport().setAttribute(QC.Qt.WA_Hover, True)
         super().changeEvent(event)
+        if event.type() in (QC.QEvent.StyleChange, QC.QEvent.FontChange):
+            self.update_number_width()
+
+    # pylint: disable=invalid-name
+    def scrollTo(
+        self,
+        index: QC.QModelIndex,
+        hint: QW.QAbstractItemView.ScrollHint = QW.QAbstractItemView.EnsureVisible,
+    ) -> None:
+        """Reimplement Qt method to scroll vertically only
+
+        When long titles make the column wider than the viewport, Qt scrolls back
+        to its left edge whenever an item is made visible (e.g. after a click, or
+        when the current item changes): the horizontal position chosen by the user
+        is kept instead.
+        """
+        hbar = self.horizontalScrollBar()
+        position = hbar.value()
+        super().scrollTo(index, hint)
+        hbar.setValue(position)
 
     def populate_tree(self) -> None:
         """Populate tree with objects, keeping the selection and the current item
@@ -496,13 +612,14 @@ class SimpleObjectTree(QW.QTreeWidget):
     def resize_title_column(
         self, items: Sequence[QW.QTreeWidgetItem] | None = None
     ) -> None:
-        """Fit the title column to the titles.
+        """Fit the title column to the titles, preceded by their numbers.
 
         Args:
             items: Items just added to a tree whose column was already fitted to
              the other items: the column is only widened if one of them needs it,
              without measuring every title again. All items when None.
         """
+        self.update_number_width()
         with self._title_reference_indexes():
             if items is None:
                 self.resizeColumnToContents(0)

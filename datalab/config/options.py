@@ -367,6 +367,25 @@ class DataLabOptions(SigimaXOptions):
             description="Show a delete button at the right of the signal, image or "
             "group under the mouse cursor in the object lists.",
         )
+        self.show_object_numbers = TypedOptionField(
+            self,
+            "show_object_numbers",
+            category="view",
+            default=True,
+            expected_type=bool,
+            description="Show the number of each signal, image and group at the "
+            "left of its title in the object lists.",
+        )
+        self.object_reference_position = EnumOptionField(
+            self,
+            "object_reference_position",
+            category="view",
+            default="below",
+            choices=["below", "after", "hidden"],
+            description="Position of the #UUID8 reference of each signal, image "
+            "and group in the object lists: below its title, after its title (on "
+            "the same line, for compact lists), or hidden.",
+        )
         self.auto_refresh = TypedOptionField(
             self,
             "auto_refresh",

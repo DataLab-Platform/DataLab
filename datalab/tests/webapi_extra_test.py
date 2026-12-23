@@ -794,12 +794,16 @@ class TestPatchAndDelete:
         assert response.status_code == 404
 
     def test_delete_known(self, api_client) -> None:
-        """``DELETE`` removes an existing object."""
+        """``DELETE`` removes an existing object without a response body."""
         client, token, adapter = api_client
         adapter.add_object(_make_signal("S1"))
         response = client.delete("/api/v1/objects/S1", headers=_auth(token))
         assert response.status_code == 204
+        assert response.content == b""
         assert not adapter.object_exists("S1")
+        schema = client.get("/openapi.json").json()
+        responses = schema["paths"]["/api/v1/objects/{name}"]["delete"]["responses"]
+        assert "content" not in responses["204"]
 
     def test_delete_by_uuid(self, api_client) -> None:
         """``DELETE`` removes an object addressed by full UUID."""
