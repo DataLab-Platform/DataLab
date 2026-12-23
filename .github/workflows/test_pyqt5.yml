@@ -47,7 +47,8 @@ jobs:
     - name: Install dependencies
       uses: ./.github/actions/install-dependencies
       with:
-        qt-binding: PyQt5
+        # PyQt5 5.15.12 crashes when creating a QGuiApplication on Linux
+        qt-binding: "PyQt5 != 5.15.12"
         extras: neuroimaging
         packages: ruff pytest httpx pyyaml
     - name: Lint with Ruff
@@ -103,7 +104,8 @@ jobs:
 
         python -m pip install --upgrade pip
         python -m pip install ruff pytest httpx pyyaml
-        python -m pip install PyQt5
+        # PyQt5 5.15.12 crashes when creating a QGuiApplication on Linux
+        python -m pip install "PyQt5 != 5.15.12"
 
         # Clone and install Sigima and SigimaX from the same branch as DataLab
         cd ..

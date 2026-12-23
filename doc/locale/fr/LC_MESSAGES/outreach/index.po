@@ -80,8 +80,8 @@ msgstr ""
 msgid "**Paris, France - November 25–26, 2026**"
 msgstr "**Paris, France - 25 et 26 novembre 2026**"
 
-msgid "Meet DataLab at the CODRA booth"
-msgstr "Retrouvez DataLab sur le stand CODRA"
+msgid "Live demonstrations at the CODRA booth"
+msgstr "Démonstrations en direct sur le stand CODRA"
 
 msgid "🇫🇷 Open Source Experience 2026"
 msgstr ""

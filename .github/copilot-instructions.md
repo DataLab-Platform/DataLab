@@ -21,8 +21,8 @@ This document provides comprehensive guidance for AI coding agents working on th
 
 - **Python**: 3.10+ (using `from __future__ import annotations`)
 - **Core Libraries**: NumPy (>=1.22), SciPy (>=1.10.1), scikit-image (>=0.19.2), OpenCV (optional)
-- **GUI (PlotPyStack)**: Qt via PlotPy (>=2.12.1) and guidata (>=3.17.2)
-- **DataLab-Platform**: Sigima (>=1.4.0), SigimaX (>=1.1.0), datalab-capsule (>=0.2.0, <0.3)
+- **GUI (PlotPyStack)**: Qt via PlotPy (>=2.13.0) and guidata (>=3.17.4)
+- **DataLab-Platform**: Sigima (>=1.4.2), SigimaX (>=1.1.3), datalab-capsule (>=0.2.0, <0.3)
 - **Web API**: FastAPI (>=0.110.0), uvicorn (>=0.27.0), pydantic (>=2.0)
 - **Other**: pandas (>=1.4), PyWavelets (>=1.2), psutil (>=5.8), packaging (>=21.3)
 - **Testing**: pytest with coverage
@@ -778,8 +778,8 @@ Every new release entry in the release notes must include a dedicated **`### Req
 
 Distinguish three categories of dependencies:
 
-1. **DataLab-Platform** (`datalab-platform` ecosystem packages): `Sigima` (≥ 1.4.2), `SigimaX` (≥ 1.1.1), `datalab-capsule` (≥ 0.2.0, < 0.3)
-2. **PlotPyStack**: `guidata` (≥ 3.17.3), `PlotPy` (≥ 2.12.1), `PythonQwt`
+1. **DataLab-Platform** (`datalab-platform` ecosystem packages): `Sigima` (≥ 1.4.2), `SigimaX` (≥ 1.1.3), `datalab-capsule` (≥ 0.2.0, < 0.3)
+2. **PlotPyStack**: `guidata` (≥ 3.17.4), `PlotPy` (≥ 2.13.0), `PythonQwt`
 3. **Third-party** (and Python runtime): `Python` (`requires-python`), `NumPy`, `SciPy`, `scikit-image`, `pandas`, `PyWavelets`, `psutil`, `packaging`, `pip`, `jedi`, `fastapi`, `uvicorn`, `pydantic`, `opencv-python-headless`, `PyQt5`, `pyinstaller`, etc.
 
 **Rules**:

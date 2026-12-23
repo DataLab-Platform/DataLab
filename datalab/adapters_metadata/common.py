@@ -20,9 +20,11 @@ from datalab.adapters_metadata.base_adapter import BaseResultAdapter
 from datalab.adapters_metadata.geometry_adapter import GeometryAdapter
 from datalab.adapters_metadata.table_adapter import TableAdapter
 from datalab.config import Conf, _
-from datalab.objectmodel import get_short_uuid
+from datalab.objectmodel import get_number, get_uuid
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from qtpy.QtWidgets import QWidget
 
 # Registry mapping result typologies to their metadata adapter classes
@@ -96,14 +98,31 @@ def alpha_label(index: int) -> str:
     return label
 
 
+@dataclasses.dataclass(frozen=True)
+class ResultRow:
+    """Object and region of interest of a row of a results table"""
+
+    #: Number of the object in its panel, as shown in the signal and image lists
+    #: (``dl[number]`` in the internal console)
+    number: int
+    #: UUID of the object
+    uuid: str
+    #: Title of the object, with its references not rendered
+    title: str
+    #: Title of the region of interest (empty for results without ROI)
+    roi_title: str
+    #: Name of the analysis function
+    func_name: str
+
+
 @dataclasses.dataclass
 class ResultData:
     """Result data associated to a shapetype"""
 
     # We now store adapted objects from the new architecture
     results: list[BaseResultAdapter] | None = None
-    ylabels: list[str] | None = None
-    short_ids: list[str] | None = None
+    #: Rows of the results table, in the order of the results
+    rows: list[ResultRow] | None = None
     execution_success: bool = True
 
     def __bool__(self) -> bool:
@@ -133,17 +152,15 @@ class ResultData:
         """Check and initialize fields"""
         if self.results is None:
             self.results = []
-        if self.ylabels is None:
-            self.ylabels = []
-        if self.short_ids is None:
-            self.short_ids = []
+        if self.rows is None:
+            self.rows = []
 
     def append(self, adapter: BaseResultAdapter, obj: SignalObj | ImageObj) -> None:
         """Append a result adapter
 
         Args:
             adapter: Adapter to append
-            obj: Object associated to the adapter
+            obj: Object associated to the adapter (in a signal or image panel)
         """
         # Check that the adapter is compatible with existing ones
         if self.results:
@@ -154,16 +171,20 @@ class ResultData:
         self.results.append(adapter)
         df = adapter.to_dataframe()
         for i_row_res in range(len(df)):
-            short_uuid = get_short_uuid(obj)
-            ylabel = f"{adapter.func_name}({short_uuid})"
+            roi_title = ""
             if "roi_index" in df.columns:
                 i_roi = int(df.iloc[i_row_res]["roi_index"])
-                roititle = ""
                 if obj.roi is not None and 0 <= i_roi < len(obj.roi):
-                    roititle = obj.roi.get_single_roi_title(i_roi)
-                    ylabel += f"|{roititle}"
-            self.ylabels.append(ylabel)
-            self.short_ids.append(short_uuid)
+                    roi_title = obj.roi.get_single_roi_title(i_roi)
+            self.rows.append(
+                ResultRow(
+                    get_number(obj),
+                    get_uuid(obj),
+                    obj.title,
+                    roi_title,
+                    adapter.func_name,
+                )
+            )
 
 
 def have_results(objs: list[SignalObj | ImageObj]) -> bool:
@@ -213,13 +234,24 @@ def create_resultdata_dict(
     return rdatadict
 
 
-def show_resultdata(parent: QWidget, rdata: ResultData, object_name: str = "") -> None:
-    """Show result data in a DataFrame editor window
+def build_resultdata_dataframe(
+    rdata: ResultData, title_renderer: Callable[[str], str] | None = None
+) -> pd.DataFrame:
+    """Return the table showing result data
+
+    Each row is indexed by the number of its object, as shown in the signal and
+    image lists, and starts with the title of the object, its region of interest
+    (when results have ROIs) and the analysis function. Comparison columns are
+    added when the table gathers the results of several objects.
 
     Args:
-        parent: Parent widget
         rdata: Result data to show
-        object_name: Optional object name for the dialog
+        title_renderer: Callback rendering the references of object titles (e.g.
+         as source titles, see the "References in result titles" setting). Titles
+         are shown as stored when None.
+
+    Returns:
+        Table of the results
     """
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
@@ -235,22 +267,49 @@ def show_resultdata(parent: QWidget, rdata: ResultData, object_name: str = "") -
         if len(dfs) > 1:
             df = _add_comparison_columns_to_dataframe(df, rdata)
 
-        # Remove roi_index column for display (not needed in the GUI)
-        if "roi_index" in df.columns:
-            df = df.drop(columns=["roi_index"])
+    # Remove roi_index column for display (not needed in the GUI)
+    if "roi_index" in df.columns:
+        df = df.drop(columns=["roi_index"])
 
-        df.set_index(pd.Index(rdata.ylabels), inplace=True)
-        dlg = DataFrameEditor(parent)
-        dlg.setup_and_check(
-            df,
-            _("Results") + f" ({rdata.category})",
-            readonly=True,
-            add_title_suffix=False,
-        )
-        if object_name:
-            dlg.setObjectName(object_name)
-        dlg.resize(750, 300)
-        exec_dialog(dlg)
+    rows = rdata.rows
+    render = title_renderer or str
+    row_columns = {_("Object"): [render(row.title) for row in rows]}
+    if any(row.roi_title for row in rows):
+        row_columns[_("ROI")] = [row.roi_title for row in rows]
+    row_columns[_("Function")] = [row.func_name for row in rows]
+    for position, (name, values) in enumerate(row_columns.items()):
+        df.insert(position, name, values, allow_duplicates=True)
+    df.index = pd.Index([row.number for row in rows])
+    return df
+
+
+def show_resultdata(
+    parent: QWidget,
+    rdata: ResultData,
+    object_name: str = "",
+    title_renderer: Callable[[str], str] | None = None,
+) -> None:
+    """Show result data in a DataFrame editor window
+
+    Args:
+        parent: Parent widget
+        rdata: Result data to show
+        object_name: Optional object name for the dialog
+        title_renderer: Callback rendering the references of object titles (see
+         :func:`build_resultdata_dataframe`)
+    """
+    df = build_resultdata_dataframe(rdata, title_renderer)
+    dlg = DataFrameEditor(parent)
+    dlg.setup_and_check(
+        df,
+        _("Results") + f" ({rdata.category})",
+        readonly=True,
+        add_title_suffix=False,
+    )
+    if object_name:
+        dlg.setObjectName(object_name)
+    dlg.resize(750, 300)
+    exec_dialog(dlg)
 
 
 def _add_comparison_columns_to_dataframe(
@@ -263,7 +322,7 @@ def _add_comparison_columns_to_dataframe(
 
     Args:
         df: Combined DataFrame with all results
-        rdata: ResultData containing ylabels and short_ids
+        rdata: ResultData containing the rows of the results
 
     Returns:
         DataFrame with comparison columns added (one Δ column per original column)
@@ -274,7 +333,8 @@ def _add_comparison_columns_to_dataframe(
     current_obj_id = None
     group_start = 0
 
-    for i, obj_id in enumerate(rdata.short_ids):
+    for i, row in enumerate(rdata.rows):
+        obj_id = row.uuid
         if obj_id != current_obj_id:
             # New signal group
             if current_obj_id is not None:
@@ -285,7 +345,7 @@ def _add_comparison_columns_to_dataframe(
 
     # Close the last group
     if current_obj_id is not None:
-        obj_groups.append((current_obj_id, group_start, len(rdata.ylabels) - 1))
+        obj_groups.append((current_obj_id, group_start, len(rdata.rows) - 1))
 
     # If we only have one signal group, no need for comparisons
     if len(obj_groups) <= 1:

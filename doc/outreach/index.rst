@@ -67,7 +67,7 @@ Discover our past and upcoming events in the scientific Python and open-source e
 
         **Paris, France - November 25–26, 2026**
 
-        Meet DataLab at the CODRA booth
+        Live demonstrations at the CODRA booth
 
     .. grid-item-card:: 🇫🇷 Open Source Experience 2026
         :link: osxp2026

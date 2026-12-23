@@ -268,6 +268,9 @@ msgstr "Afficher les résultats"
 msgid "Show the results of all analyses performed on the selected images. This shows the same table as the one shown after having performed a computation."
 msgstr "Affiche les résultats de toutes les analyses effectuées sur les images sélectionnées. Cela affiche le même tableau que celui affiché après avoir effectué un calcul."
 
+msgid "Each row of the table starts with the number of the image, as shown in the image list (see :ref:`overview`), its title, the region of interest (when results are computed on regions of interest) and the analysis function."
+msgstr "Chaque ligne du tableau commence par le numéro de l'image, tel qu'affiché dans la liste des images (voir :ref:`overview`), son titre, la région d'intérêt (lorsque les résultats sont calculés sur des régions d'intérêt) et la fonction d'analyse."
+
 msgid "Results label"
 msgstr "Étiquette des résultats"
 

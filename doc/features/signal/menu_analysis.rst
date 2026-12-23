@@ -307,6 +307,10 @@ Show results
 Show the results of all analyses performed on the selected signals. This shows the
 same table as the one shown after having performed a computation.
 
+Each row of the table starts with the number of the signal, as shown in the signal
+list (see :ref:`overview`), its title, the region of interest (when results are
+computed on regions of interest) and the analysis function.
+
 Results label
 ^^^^^^^^^^^^^
 

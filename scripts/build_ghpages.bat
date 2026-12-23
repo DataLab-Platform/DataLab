@@ -37,8 +37,23 @@ for %%L in (fr en) do (
     set LANG=%%L
     set TARGET=%DATALAB_GHPAGES%\%%L
     %PYTHON% doc/update_screenshots.py
+    set "BUILD_ERROR=!errorlevel!"
+    if not "!BUILD_ERROR!"=="0" (
+        echo ERROR: Screenshot update failed for %%L ^(exit code !BUILD_ERROR!^). 1>&2
+        goto :build_failed
+    )
     if exist !TARGET! ( rmdir /s /q !TARGET! )
     sphinx-build -b html -D language=%%L doc !TARGET!
+    set "BUILD_ERROR=!errorlevel!"
+    if not "!BUILD_ERROR!"=="0" (
+        echo ERROR: Sphinx build failed for %%L ^(exit code !BUILD_ERROR!^). 1>&2
+        goto :build_failed
+    )
 )
 
 call %FUNC% EndOfScript
+
+exit /b 0
+
+:build_failed
+exit /b %BUILD_ERROR%

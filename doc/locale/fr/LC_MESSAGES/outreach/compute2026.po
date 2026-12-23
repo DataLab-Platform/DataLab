@@ -8,8 +8,8 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 
-msgid "Meet DataLab at the CODRA booth at Compute! Paris 2026"
-msgstr "Retrouvez DataLab sur le stand CODRA à Compute! Paris 2026"
+msgid "DataLab at the CODRA booth at Compute! Paris 2026"
+msgstr "DataLab sur le stand CODRA à Compute! Paris 2026"
 
 msgid "DataLab, Compute! Paris 2026, CODRA, open source, scientific computing, Paris"
 msgstr "DataLab, Compute! Paris 2026, CODRA, open source, calcul scientifique, Paris"
@@ -17,14 +17,26 @@ msgstr "DataLab, Compute! Paris 2026, CODRA, open source, calcul scientifique, P
 msgid "Compute! Paris 2026"
 msgstr ""
 
-msgid "CODRA will participate in `Compute! Paris 2026 <https://compute.events/paris2026/>`_ as a **Gold Sponsor** and present DataLab at its booth."
-msgstr "CODRA participera à `Compute! Paris 2026 <https://compute.events/paris2026/>`_ en tant que **sponsor Gold** et présentera DataLab sur son stand."
+msgid "CODRA took part in `Compute! Paris 2026 <https://compute.events/paris2026/>`_ as a **Gold Sponsor** and presented DataLab at its booth."
+msgstr "CODRA a participé à `Compute! Paris 2026 <https://compute.events/paris2026/>`_ en tant que **sponsor Gold** et a présenté DataLab sur son stand."
 
-msgid "Live demonstrations will cover signal and image processing with examples involving cameras and detectors, pulses and transients, and radiographic images for non-destructive testing (NDT)."
-msgstr "Nous montrerons des exemples de traitement de signaux et d'images : données de caméras et de détecteurs, impulsions et phénomènes transitoires, images radiographiques utilisées pour le contrôle non destructif (CND)."
+msgid "Compute! Paris 2026 welcome banner listing CODRA among the Gold sponsors, next to a QuantStack banner"
+msgstr "Kakémono d'accueil de Compute! Paris 2026 citant CODRA parmi les sponsors Gold, à côté d'un kakémono de QuantStack"
 
-msgid "Visit the booth to try the tools and discuss your experimental data and scientific software projects with the team."
-msgstr "Venez sur le stand essayer les outils et échanger avec l'équipe sur vos données expérimentales et vos projets de logiciels scientifiques."
+msgid "Welcome banner of Compute! Paris 2026, organized by QuantStack, with CODRA among the Gold sponsors"
+msgstr "Kakémono d'accueil de Compute! Paris 2026, organisé par QuantStack, avec CODRA parmi les sponsors Gold"
+
+msgid "Live demonstrations covered signal and image processing with examples involving cameras and detectors, pulses and transients, and radiographic images for non-destructive testing (NDT)."
+msgstr "Nous avons montré des exemples de traitement de signaux et d'images : données de caméras et de détecteurs, impulsions et phénomènes transitoires, images radiographiques utilisées pour le contrôle non destructif (CND)."
+
+msgid "CODRA booth with the CODRA and DataLab roll-up banners and a screen running DataLab"
+msgstr "Stand CODRA avec les kakémonos de CODRA et de DataLab et un écran affichant DataLab"
+
+msgid "The CODRA booth, with DataLab on the demonstration screen"
+msgstr "Le stand CODRA, avec DataLab sur l'écran de démonstration"
+
+msgid "Thanks to all the visitors who came to try the tools and discuss their experimental data and scientific software projects with the team. To continue the discussion, join the `DataLab discussions on GitHub <https://github.com/DataLab-Platform/DataLab/discussions>`_ or `contact CODRA <https://codra.net/en/contact/>`_."
+msgstr "Merci à tous les visiteurs venus essayer les outils et échanger avec l'équipe sur leurs données expérimentales et leurs projets de logiciels scientifiques. Pour poursuivre la discussion, rejoignez les `discussions DataLab sur GitHub <https://github.com/DataLab-Platform/DataLab/discussions>`_ ou `contactez CODRA <https://codra.net/contact/>`_."
 
 msgid "**Event Details**"
 msgstr "**Détails de l'événement**"

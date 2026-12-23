@@ -112,8 +112,23 @@ def get_empty_intersphinx_inventory() -> str:
     return path
 
 
+#: Announcement banner shared by the websites of the DataLab Platform projects,
+#: published from https://github.com/DataLab-Platform/announcement (an empty
+#: fragment shows no banner): it can be changed without rebuilding this site
+ANNOUNCEMENT_URL = "https://datalab-platform.com/announcement/{language}.html"
+
+
+def set_announcement(app, config):
+    """Show the shared announcement banner in the language of the documentation."""
+    language = "fr" if (config.language or "").startswith("fr") else "en"
+    config.html_theme_options["announcement"] = ANNOUNCEMENT_URL.format(
+        language=language
+    )
+
+
 def setup(app):
     """Setup function for Sphinx."""
+    app.connect("config-inited", set_announcement)
     app.connect("builder-inited", compress_tutorials_data)
     app.connect("doctree-resolved", open_datalab_web_links_in_new_tab)
     app.connect("doctree-resolved", size_latex_icons)
@@ -224,18 +239,8 @@ html_favicon = "_static/favicon.ico"
 html_show_sourcelink = False
 templates_path = ["_templates"]
 if "language=fr" in sys.argv:
-    ann = (
-        "Retrouvez DataLab en conférence à "
-        "<a href='https://datalab-platform.com/fr/outreach/osxp2026.html'>"
-        "OSXP 2026</a> (9 décembre)."
-    )
     catalog_link_name = "Catalogue de plugins"
 else:
-    ann = (
-        "Meet DataLab at the "
-        "<a href='https://datalab-platform.com/en/outreach/osxp2026.html'>"
-        "OSXP 2026 talk</a> (December 9)."
-    )
     catalog_link_name = "Plugin catalog"
 html_theme_options = {
     "show_toc_level": 2,
@@ -266,7 +271,6 @@ html_theme_options = {
             "attributes": {"target": "_blank"},
         },
     ],
-    "announcement": ann,
 }
 html_static_path = ["_static"]
 

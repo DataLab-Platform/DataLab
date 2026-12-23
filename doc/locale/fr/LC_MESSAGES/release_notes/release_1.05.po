@@ -1,8 +1,5 @@
-# SOME DESCRIPTIVE TITLE.
-# Copyright (C) 2023, DataLab Platform Developers
+# Copyright (C) DataLab Platform Developers
 # This file is distributed under the same license as the DataLab package.
-# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
-#
 msgid ""
 msgstr ""
 "Language: fr\n"
@@ -34,6 +31,9 @@ msgstr "NiBabel ≥ 5.3 est une dépendance optionnelle, installée avec la nouv
 
 msgid "✨ New Features"
 msgstr "✨ Nouvelles fonctionnalités"
+
+msgid "**Image contrast**: the contrast panel can now create an image from the histogram bounds without re-entering them in a processing dialog. The bounds apply to every selected real-valued image; source pixels stay unchanged and the bounds remain editable on each result (part of [Issue #370](https://github.com/DataLab-Platform/DataLab/issues/370))."
+msgstr "**Contraste des images** : le panneau de contraste permet de créer une image à partir des bornes de l'histogramme sans les ressaisir dans une boîte de dialogue de traitement. Les bornes s'appliquent à chaque image à valeurs réelles sélectionnée ; les pixels sources restent inchangés et les bornes restent modifiables sur chaque résultat (contribue à [l'issue #370](https://github.com/DataLab-Platform/DataLab/issues/370))."
 
 msgid "**NIfTI images**: **File > Open** of the Image panel now opens NIfTI images (`.nii` and `.nii.gz`), e.g. from medical imaging or neuroimaging, when NiBabel is installed. A 2D image opens directly. For a 3D volume, the image selection dialog of multi-image files (see below) proposes the central slice by default. Pixel values, sizes and units are those of the file, and its header information is kept in the `nifti` metadata of each image. Opening a NIfTI file does not de-identify it (closes [Issue #590](https://github.com/DataLab-Platform/DataLab/issues/590))."
 msgstr "**Images NIfTI** : **Fichier > Ouvrir** du panneau Image ouvre désormais les images NIfTI (`.nii` et `.nii.gz`), issues par exemple de l'imagerie médicale ou de la neuro-imagerie, lorsque NiBabel est installé. Une image 2D s'ouvre directement. Pour un volume 3D, la boîte de dialogue de sélection des images des fichiers multi-images (voir ci-dessous) propose la coupe centrale par défaut. Les valeurs, la taille des pixels et les unités sont celles du fichier, et les informations de son en-tête sont conservées dans la métadonnée `nifti` de chaque image. Ouvrir un fichier NIfTI ne le désidentifie pas (ferme [l'issue #590](https://github.com/DataLab-Platform/DataLab/issues/590))."

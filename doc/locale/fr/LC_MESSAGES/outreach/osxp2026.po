@@ -17,11 +17,11 @@ msgid "Open Source Experience 2026"
 msgstr ""
 
 #, python-format
-msgid "Pierre Raybaut will present **DataLab Web: open source scientific platform with a local AI assistant, 100% in-browser** at `Open Source Experience 2026 <https://www.opensource-experience.com/fr/programme-2026>`_."
-msgstr "Pierre Raybaut présentera **DataLab Web : plateforme scientifique open source avec Assistant IA local, 100 % navigateur** à `Open Source Experience 2026 <https://www.opensource-experience.com/fr/programme-2026>`_."
+msgid "Pierre Raybaut presented **DataLab Web: open source scientific platform with a local AI assistant, 100% in-browser** at `Open Source Experience 2026 <https://www.opensource-experience.com/fr/programme-2026>`_."
+msgstr "Pierre Raybaut a présenté **DataLab Web : plateforme scientifique open source avec Assistant IA local, 100 % navigateur** à `Open Source Experience 2026 <https://www.opensource-experience.com/fr/programme-2026>`_."
 
-msgid "The talk will include demonstrations of DataLab Web and its AI assistant, as well as feedback on practical constraints and NLnet funding."
-msgstr "La conférence comprendra des démonstrations de DataLab Web et de son assistant IA, ainsi qu'un retour d'expérience sur les contraintes pratiques et le financement NLnet."
+msgid "The talk included demonstrations of DataLab Web and its AI assistant, as well as feedback on practical constraints and NLnet funding."
+msgstr "La conférence comprenait des démonstrations de DataLab Web et de son assistant IA, ainsi qu'un retour d'expérience sur les contraintes pratiques et le financement NLnet."
 
 msgid "Try DataLab Web"
 msgstr "Essayer DataLab Web"
@@ -77,17 +77,17 @@ msgstr "Conférence en français (20 minutes)"
 msgid "Key Messages"
 msgstr "Messages clés"
 
-msgid "**One principle, two editions.** The whole DataLab platform is local-first. The desktop edition can be installed and administered offline, and already includes an AI assistant; the Web edition offers another trade-off, with nothing to install on the computer, which makes it easier to deploy."
-msgstr "**Un principe, deux éditions.** Toute la plateforme DataLab est local-first. L'édition desktop s'installe et s'administre hors ligne, et intègre déjà un assistant IA ; l'édition Web offre un autre compromis, sans installation sur le poste, qui en facilite le déploiement."
+msgid "**Local-first, even in the browser.** Your data stays on your computer unless you decide otherwise. The whole DataLab platform follows this principle: the desktop edition can be installed and administered offline, and already includes an AI assistant; the Web edition offers another trade-off, with nothing to install on the computer, which makes it easier to deploy."
+msgstr "**Local-first, même dans le navigateur.** Vos données ne quittent le poste que si vous le décidez. Toute la plateforme DataLab suit ce principe : l'édition desktop s'installe et s'administre hors ligne, et intègre déjà un assistant IA ; l'édition Web offre un autre compromis, sans installation sur le poste, qui en facilite le déploiement."
 
-msgid "**The same validated engine, in the browser.** Sigima, the computation library of DataLab, runs unchanged in WebAssembly, with validated functions and recorded provenance."
-msgstr "**Le même moteur validé, dans le navigateur.** Sigima, la bibliothèque de calcul de DataLab, fonctionne telle quelle en WebAssembly, avec des fonctions validées et une provenance enregistrée."
+msgid "**A decoupled, validated and traceable engine.** The same on the desktop and in the browser: Sigima, the computation library of DataLab, is independent of the user interface and runs unchanged in WebAssembly, with validated functions and recorded provenance."
+msgstr "**Un moteur découplé, validé et traçable.** Le même, sur le poste et dans le navigateur : Sigima, la bibliothèque de calcul de DataLab, est indépendante de l'interface utilisateur et fonctionne telle quelle en WebAssembly, avec des fonctions validées et une provenance enregistrée."
 
-msgid "**The agent proposes, the human decides.** AI assistants orchestrate; DataLab computes with validated functions and shows every step. Expressing the need, validating and taking responsibility for the results remain human tasks."
-msgstr "**L'agent propose, l'humain dispose.** Les assistants IA orchestrent ; DataLab calcule avec des fonctions validées et montre chaque étape. Exprimer le besoin, valider et assumer les résultats restent des tâches humaines."
+msgid "**DataLab, a station for supervising AI.** AI orchestrates; DataLab computes with validated functions and shows every step; the human expresses the need, validates and takes responsibility for the results."
+msgstr "**DataLab, poste de supervision de l'IA.** L'IA orchestre ; DataLab calcule avec des fonctions validées et montre chaque étape ; l'humain exprime le besoin, valide et assume les résultats."
 
-msgid "Slides and Videos"
-msgstr "Diapos et vidéos"
+msgid "Replay"
+msgstr ""
 
-msgid "The slides and the videos of the demonstrations will be published on this page after the talk."
-msgstr "Les diapos et les vidéos des démonstrations seront publiées sur cette page après la conférence."
+msgid "The video replay of the talk will be published by Open Source Experience in January 2027. It will be linked from this page as soon as it is available."
+msgstr "Le replay vidéo de la conférence sera publié par Open Source Experience en janvier 2027. Il sera accessible depuis cette page dès sa mise en ligne."

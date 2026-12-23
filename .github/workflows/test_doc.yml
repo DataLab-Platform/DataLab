@@ -31,7 +31,8 @@ jobs:
     - name: Install dependencies
       uses: ./.github/actions/install-dependencies
       with:
-        qt-binding: PyQt5
+        # PyQt5 5.15.12 crashes when creating a QGuiApplication on Linux
+        qt-binding: "PyQt5 != 5.15.12"
         extras: doc
     - name: Make Sigima sources available to the documentation
       # Some pages quote Sigima sources from `../Sigima`, the sibling checkout of

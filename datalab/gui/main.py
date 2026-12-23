@@ -87,6 +87,7 @@ from datalab.gui.processor.preview import PreviewExecutorCache
 from datalab.gui.settings import AI_OPTION_NAMES, edit_settings
 from datalab.gui.welcome import WelcomePanel
 from datalab.objectmodel import (
+    OBJECT_REFERENCE_REGEX,
     UUID_REGEX,
     ObjectGroup,
     get_uuid,
@@ -344,16 +345,18 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
         """Get object (signal/image) from index.
 
         Args:
-            nb_id_title: Object number, or object id, or object title.
-             Defaults to None (current object).
-            panel: Panel name. Defaults to None (current panel).
+            nb_id_title: Object number (as shown in the signal and image lists),
+             object UUID or ``#UUID8`` reference (``#`` is optional), or object
+             title. Defaults to None (current object).
+            panel: Panel name. Defaults to None (current panel; all panels for
+             UUIDs and ``#UUID8`` references).
 
         Returns:
             Object
 
         Raises:
             KeyError: if object not found
-            ValueError: if multiple objects have the same title
+            ValueError: if multiple objects have the same title or reference
             TypeError: if index_id_title type is invalid
         """
         if (
@@ -365,6 +368,10 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
             if obj is None or isinstance(obj, ObjectGroup):
                 raise KeyError(f"Invalid object index, id or title: {nb_id_title}")
             return obj
+        if isinstance(nb_id_title, str):
+            obj = self.__find_object_by_reference(nb_id_title, panel)
+            if obj is not None:
+                return obj
         panelw = self.__get_datapanel(panel)
         if nb_id_title is None:
             return panelw.objview.get_current_object()
@@ -381,6 +388,41 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
                         f"Invalid object index, id or title: {nb_id_title}"
                     ) from exc
         raise TypeError(f"Invalid index_id_title type: {type(nb_id_title)}")
+
+    def __find_object_by_reference(
+        self, text: str, panel: Literal["signal", "image"] | None
+    ) -> SignalObj | ImageObj | None:
+        """Return the object whose own ``#UUID8`` reference is ``text``.
+
+        Args:
+            text: Reference, with or without its leading ``#``
+            panel: Panel name. Defaults to None (all panels).
+
+        Returns:
+            The object, or None if ``text`` is not an object reference or if no
+            object has this reference
+
+        Raises:
+            ValueError: if several objects have this reference
+        """
+        reference = text.removeprefix("#")
+        if not OBJECT_REFERENCE_REGEX.fullmatch(reference):
+            return None
+        if panel is None:
+            panels = (self.signalpanel, self.imagepanel)
+        else:
+            panels = (self.__get_datapanel(panel),)
+        matches = [
+            obj
+            for panelw in panels
+            for obj in panelw.objmodel.find_by_title_reference(reference)
+        ]
+        if len(matches) > 1:
+            match_ids = ", ".join(get_uuid(obj) for obj in matches)
+            raise ValueError(
+                f"Object reference '#{reference}' is ambiguous; matches: {match_ids}"
+            )
+        return matches[0] if matches else None
 
     def find_object_by_uuid(
         self, uuid: str
@@ -749,8 +791,9 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
         """Get plot item shapes associated to object (signal/image).
 
         Args:
-            nb_id_title: Object number, or object id, or object title.
-             Defaults to None (current object).
+            nb_id_title: Object number (as shown in the signal and image lists),
+             object UUID or ``#UUID8`` reference, or object title. Defaults to
+             None (current object).
             panel: Panel name. Defaults to None (current panel).
 
         Returns:
@@ -1799,8 +1842,10 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
             "---------------------------\n"
             "You can access the main window with the 'dl' variable.\n"
             "Example:\n"
+            "  dl  # lists the objects of the current panel\n"
             "  o = dl.get_object()  # returns currently selected object\n"
-            "  o = dl[1]  # returns object number 1\n"
+            "  o = dl[1]  # returns object number 1 (numbers are shown in the lists)\n"
+            "  o = dl['#1a2b3c4d']  # returns object which reference is #1a2b3c4d\n"
             "  o = dl['My image']  # returns object which title is 'My image'\n"
             "  o.data  # returns object data\n"
             "Modules imported at startup: "
@@ -2947,6 +2992,14 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
                 for panel in (self.signalpanel, self.imagepanel):
                     panel.objview.set_delete_button_enabled(
                         Conf.show_delete_button_on_hover.get()
+                    )
+            if option == "show_object_numbers":
+                for panel in (self.signalpanel, self.imagepanel):
+                    panel.objview.set_numbers_visible(Conf.show_object_numbers.get())
+            if option == "object_reference_position":
+                for panel in (self.signalpanel, self.imagepanel):
+                    panel.objview.set_reference_position(
+                        Conf.object_reference_position.get()
                     )
             if option == "plot_toolbar_position":
                 for dock in self.docks.values():
