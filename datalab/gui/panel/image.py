@@ -13,7 +13,7 @@ import functools
 import logging
 import os.path as osp
 from collections.abc import Callable, Sequence
-from typing import TYPE_CHECKING, Type
+from typing import TYPE_CHECKING, Literal, Type
 from weakref import ReferenceType, ref
 
 import guidata.dataset as gds
@@ -22,6 +22,7 @@ from guidata.configtools import get_icon
 from guidata.dataset import update_dataset
 from guidata.qthelpers import create_action, exec_dialog
 from plotpy.interfaces import IVoiImageItemType
+from plotpy.plot import BasePlot, BasePlotOptions
 from plotpy.tools import (
     AnnotatedCircleTool,
     AnnotatedEllipseTool,
@@ -52,6 +53,7 @@ from sigima.objects import ImageDatatypes, ImageObj, ImageROI, NewImageParam
 from sigima.params import BrightnessContrastParam
 from sigima.worker import CallbackWorkerProtocol
 
+from datalab.adapters_plotpy import create_adapter_from_object
 from datalab.config import Conf, _
 from datalab.env import execenv
 from datalab.gui import roieditor
@@ -990,6 +992,34 @@ class ImagePanel(BaseDataPanel[ImageObj, ImageROI, roieditor.ImageROIEditor]):
         panel_toolbar: QW.QToolBar,
     ) -> None:
         super().__init__(parent)
+        self.dockableplotwidget = dockableplotwidget
+        self.image_plot_layout: Literal["spatial", "grid"] = "spatial"
+        self.image_layout_bar = QW.QWidget(dockableplotwidget)
+        bar_layout = QW.QHBoxLayout(self.image_layout_bar)
+        bar_layout.setContentsMargins(0, 0, 0, 0)
+        self.image_layout_buttons = QW.QButtonGroup(self.image_layout_bar)
+        self.grid_layout_button = QW.QPushButton(_("Grid"), self.image_layout_bar)
+        self.spatial_layout_button = QW.QPushButton(_("Spatial"), self.image_layout_bar)
+        self.grid_layout_button.setToolTip(
+            _("Display selected images in a grid of independent plots")
+        )
+        self.spatial_layout_button.setToolTip(
+            _("Display selected images in their physical positions")
+        )
+        for button in (self.grid_layout_button, self.spatial_layout_button):
+            button.setCheckable(True)
+            self.image_layout_buttons.addButton(button)
+            bar_layout.addWidget(button)
+        bar_layout.addStretch()
+        self.spatial_layout_button.setChecked(True)
+        self.grid_layout_button.clicked.connect(
+            lambda: self.set_image_plot_layout("grid")
+        )
+        self.spatial_layout_button.clicked.connect(
+            lambda: self.set_image_plot_layout("spatial")
+        )
+        self.image_layout_bar.hide()
+        dockableplotwidget.view_layout.insertWidget(0, self.image_layout_bar)
         self._contrast_sync_in_progress = False
         self._contrast_editors: dict[
             str, list[ReferenceType[roieditor.ImageROIEditor]]
@@ -1000,7 +1030,7 @@ class ImagePanel(BaseDataPanel[ImageObj, ImageROI, roieditor.ImageROIEditor]):
         self.acthandler = ImageActionHandler(self, panel_toolbar, view_toolbar)
 
     def setup_panel(self) -> None:
-        """Set up the image panel and its histogram processing action."""
+        """Set up histogram processing and synchronize the multi-plot view."""
         super().setup_panel()
         contrast = self.plothandler.plotwidget.contrast
         self.contrast_to_image_action = create_action(
@@ -1011,11 +1041,93 @@ class ImagePanel(BaseDataPanel[ImageObj, ImageROI, roieditor.ImageROIEditor]):
         )
         contrast.toolbar.addAction(self.contrast_to_image_action)
         self.SIG_REFRESH_PLOT.connect(self._update_contrast_action)
+        self.SIG_REFRESH_PLOT.connect(self._refresh_image_plot_layout)
         plot = self.plothandler.plot
         plot.SIG_ACTIVE_ITEM_CHANGED.connect(self._update_contrast_action)
         plot.SIG_ITEM_SELECTION_CHANGED.connect(self._update_contrast_action)
         contrast.histogram.SIG_RANGE_CHANGED.connect(self._update_contrast_action)
         self._update_contrast_action()
+
+    def set_image_plot_layout(self, layout: Literal["spatial", "grid"]) -> None:
+        """Set the layout used to display multiple selected images."""
+        self.image_plot_layout = layout
+        if layout == "grid":
+            self.grid_layout_button.setChecked(True)
+        else:
+            self.spatial_layout_button.setChecked(True)
+        self.refresh_plot("selected", force=True)
+
+    def _refresh_image_plot_layout(
+        self,
+        _what: str,
+        _update_items: bool,
+        force: bool,
+        _only_visible: bool,
+        _only_existing: bool,
+    ) -> None:
+        """Update the docked multi-image view after plot or selection changes."""
+        oids = self.objview.get_sel_object_uuids(include_groups=True)
+        self.image_layout_bar.setVisible(len(oids) >= 2)
+        if not self.plothandler.auto_refresh_enabled and not force:
+            return
+        if self.image_plot_layout == "spatial":
+            self.dockableplotwidget.show_main_plot_view()
+            return
+
+        current_obj = self.objview.get_current_object()
+        if current_obj is not None:
+            current_oid = get_uuid(current_obj)
+            if current_oid in oids:
+                oids = [current_oid, *(oid for oid in oids if oid != current_oid)]
+        if len(oids) < 2:
+            self.dockableplotwidget.show_main_plot_view()
+            return
+
+        objects = self.objmodel.get_objects(oids)
+        num_cols = min(len(objects), 4)
+        placements = []
+        for index, obj in enumerate(objects):
+            title = self.mainwindow.render_object_title(obj.title)
+            xlabel = obj.xlabel or "X"
+            ylabel = obj.ylabel or "Y"
+            if obj.xunit:
+                xlabel = f"{xlabel} ({obj.xunit})"
+            if obj.yunit:
+                ylabel = f"{ylabel} ({obj.yunit})"
+            options = BasePlotOptions(
+                title=title,
+                xlabel=xlabel,
+                ylabel=ylabel,
+                type="image",
+            )
+            if obj.is_uniform_coords:
+                options.aspect_ratio = obj.dx / obj.dy
+                options.lock_aspect_ratio = True
+            plot = BasePlot(options=options)
+            adapter = create_adapter_from_object(obj)
+            item = adapter.make_item()
+            item.param.label = title
+            item.param.update_item(item)
+            item.set_readonly(True)
+            plot.add_item(item, z=0)
+            if obj.roi is not None:
+                roi_adapter = create_adapter_from_object(obj.roi)
+                for roi_item in roi_adapter.iterate_roi_items(
+                    obj,
+                    fmt=adapter.get_obj_option("format"),
+                    lbl=adapter.get_obj_option("showlabel"),
+                    editable=False,
+                ):
+                    plot.add_item(roi_item)
+            self.add_readonly_annotations_to_plot(obj, plot)
+
+            placements.append(
+                (index // num_cols, index % num_cols, str(index + 1), plot)
+            )
+
+        self.dockableplotwidget.show_multi_plot_view(
+            placements, [[obj] for obj in objects]
+        )
 
     def _contrast_range_problem(self, bounds: tuple[float, float]) -> str | None:
         """Explain why the displayed bounds cannot be used for this selection."""

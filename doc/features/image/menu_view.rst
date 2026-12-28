@@ -14,6 +14,27 @@ The "View" menu allows you to visualize the current image or group of images.
 It also allows you to show/hide titles, to show/hide the contrast panel, to
 refresh the visualization, and so on.
 
+Image plot layout
+^^^^^^^^^^^^^^^^^
+
+When multiple images are selected, the buttons above the image view switch
+between **Grid**, which displays each image in its own plot, and **Spatial**,
+which displays images in their physical positions. The same choices are
+available in the "View" menu. The grid view is read-only; select a single
+image to restore its usual editing tools.
+
+Even when auto-refresh is disabled, changing the layout updates the view
+with the current data.
+
+Each image uses its own scale settings. With automatic scaling enabled,
+refreshing resets the zoom; otherwise, the configured bounds apply.
+
+**Save as**, **Copy to clipboard** and **Print** export the complete image
+grid, including plots outside the visible scroll area. Printing fits the
+complete grid on one page. **Save as** offers PNG for images.
+
+Each plot in the grid displays its image's annotations in read-only mode.
+
 View in a new window
 ^^^^^^^^^^^^^^^^^^^^
 
@@ -47,6 +68,11 @@ and then click on the "Annotations" button in the toolbar of the new window.
 Annotations are used to add text, lines, rectangles, ellipses, and other
 geometrical shapes to the images. They are useful to highlight regions of
 interest, to add comments, to mark points, and so on.
+
+When several images are selected, the editor identifies a reference image.
+Its existing annotations can be edited; the other images' annotations are
+read-only. New annotations are added to all images selected when the window
+was opened, without replacing their existing annotations.
 
 .. note::
     The annotations are stored with the image (separately from its metadata), so

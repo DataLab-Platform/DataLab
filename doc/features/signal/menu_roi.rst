@@ -45,6 +45,10 @@ The "ROI" menu allows you to:
 
 - "Edit graphically" |edit_roi|: add, remove, move or resize signal ROIs. Drag the center line of a segment defined in sample indices: on confirmation it snaps to the nearest sample and keeps its sample count, even at the ends of the signal. Drag an endpoint marker instead to resize it. For a single sample, drag the line away from the marker to move it.
 
+  When multiple signals are selected, they are overlaid in the dialog, regardless of
+  the main plot layout. The ROI of the reference signal is used as the starting point.
+  Changes are applied to all selected signals; later edits affect only the selection.
+
 .. figure:: /images/shots/s_roi_editor.png
 
     A signal with an ROI.

@@ -163,7 +163,9 @@ class PluginRegistry(type):
         """Unregister all plugins"""
         try:
             with ExitStack() as stack:
-                for plugin in reversed(list(cls._plugin_instances)):
+                plugins = list(cls._plugin_instances)
+                plugins.reverse()
+                for plugin in plugins:
                     stack.callback(plugin.unregister)
                     stack.callback(
                         execenv.log,

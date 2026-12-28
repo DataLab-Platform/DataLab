@@ -8,10 +8,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Type
+from typing import TYPE_CHECKING, Literal, Type
 
 import guidata.dataset as gds
 from guidata.config import ValidationMode, temporary_validation_mode
+from guidata.qthelpers import exec_dialog
+from plotpy.builder import make
+from plotpy.plot import BasePlot, BasePlotOptions, SyncPlotDialog
 from plotpy.tools import (
     AnnotatedRectangleTool,
     AnnotatedSegmentTool,
@@ -21,13 +24,20 @@ from plotpy.tools import (
     VCursorTool,
     XCursorTool,
 )
+from qtpy import QtWidgets as QW
 from sigima.io.signal import SignalIORegistry
 from sigima.objects import SignalObj, SignalROI
 
-from datalab.adapters_plotpy import CURVESTYLES, LINE_STYLE_KEYS, LINE_WIDTH_KEY
+from datalab.adapters_plotpy import (
+    CURVESTYLES,
+    LINE_STYLE_KEYS,
+    LINE_WIDTH_KEY,
+    create_adapter_from_object,
+)
 from datalab.config import Conf, _
 from datalab.gui import roieditor
 from datalab.gui.actionhandler import SignalActionHandler
+from datalab.gui.multiplot import SignalAxisGroupsDialog
 from datalab.gui.newobject import NewSignalParam, create_signal_gui
 from datalab.gui.panel.base import BaseDataPanel
 from datalab.gui.plothandler import SignalPlotHandler
@@ -36,7 +46,6 @@ from datalab.objectmodel import get_uuid
 
 if TYPE_CHECKING:
     from plotpy.items import AnnotatedSegment
-    from qtpy import QtWidgets as QW
 
     from datalab.gui.docks import DockablePlotWidget
     from datalab.h5.native import NativeH5Reader
@@ -110,10 +119,316 @@ class SignalPanel(BaseDataPanel[SignalObj, SignalROI, roieditor.SignalROIEditor]
         panel_toolbar: QW.QToolBar,
     ) -> None:
         super().__init__(parent)
+        self.dockableplotwidget = dockableplotwidget
+        self.signal_plot_layout: Literal["overlay", "vertical", "horizontal"] = (
+            "overlay"
+        )
+        self.signal_layout_bar = QW.QWidget(dockableplotwidget)
+        bar_layout = QW.QHBoxLayout(self.signal_layout_bar)
+        bar_layout.setContentsMargins(0, 0, 0, 0)
+        self.signal_layout_group = QW.QButtonGroup(self.signal_layout_bar)
+        self.signal_layout_buttons: dict[
+            Literal["overlay", "vertical", "horizontal"], QW.QPushButton
+        ] = {}
+        layouts: list[tuple[Literal["overlay", "vertical", "horizontal"], str, str]] = [
+            ("overlay", _("Overlay"), _("Display selected signals on the same plot")),
+            (
+                "vertical",
+                _("Vertical"),
+                _("Display selected signals in vertically stacked plots"),
+            ),
+            (
+                "horizontal",
+                _("Horizontal"),
+                _("Display selected signals in horizontally arranged plots"),
+            ),
+        ]
+        for layout, label, tip in layouts:
+            button = QW.QPushButton(label, self.signal_layout_bar)
+            button.setCheckable(True)
+            button.setToolTip(tip)
+            button.clicked.connect(
+                lambda _checked=False, mode=layout: self.set_signal_plot_layout(mode)
+            )
+            self.signal_layout_group.addButton(button)
+            self.signal_layout_buttons[layout] = button
+            bar_layout.addWidget(button)
+        self.signal_layout_buttons["overlay"].setChecked(True)
+        self.organize_axes_button = QW.QPushButton(
+            _("Organize axes..."), self.signal_layout_bar
+        )
+        self.organize_axes_button.setToolTip(
+            _("Assign selected signals to shared axes")
+        )
+        self.organize_axes_button.clicked.connect(self.organize_signal_axes)
+        bar_layout.addWidget(self.organize_axes_button)
+        bar_layout.addStretch()
+        self.signal_layout_bar.hide()
+        dockableplotwidget.view_layout.insertWidget(0, self.signal_layout_bar)
+        self.signal_axis_groups: dict[str, int] = {}
         self.plothandler = SignalPlotHandler(self, dockableplotwidget.plotwidget)
         self.processor = SignalProcessor(self, dockableplotwidget.plotwidget)
         view_toolbar = dockableplotwidget.toolbar
         self.acthandler = SignalActionHandler(self, panel_toolbar, view_toolbar)
+
+    def setup_panel(self) -> None:
+        """Setup the signal panel and synchronize the multi-plot view."""
+        super().setup_panel()
+        self.SIG_REFRESH_PLOT.connect(self._refresh_signal_plot_layout)
+
+    def set_signal_plot_layout(
+        self, layout: Literal["overlay", "vertical", "horizontal"]
+    ) -> None:
+        """Set the layout used to display multiple selected signals."""
+        self.signal_plot_layout = layout
+        self.signal_layout_buttons[layout].setChecked(True)
+        self.refresh_plot("selected", force=True)
+
+    def organize_signal_axes(self) -> None:
+        """Assign selected signals to shared axes."""
+        oids = self.objview.get_sel_object_uuids(include_groups=True)
+        if len(oids) < 2:
+            return
+        current_obj = self.objview.get_current_object()
+        if current_obj is not None:
+            current_oid = get_uuid(current_obj)
+            if current_oid in oids:
+                oids = [current_oid, *(oid for oid in oids if oid != current_oid)]
+        objects = self.objmodel.get_objects(oids)
+        initial_groups = self.signal_axis_groups.copy()
+        initial_layout = self.signal_plot_layout
+        self._ensure_signal_axis_groups(oids)
+        dialog = SignalAxisGroupsDialog(self, objects, self.signal_axis_groups)
+        previewed = False
+
+        def preview() -> None:
+            nonlocal previewed
+            previewed = True
+            self.signal_axis_groups.update(dialog.get_assignments())
+            layout = (
+                "vertical"
+                if self.signal_plot_layout == "overlay"
+                else self.signal_plot_layout
+            )
+            self.set_signal_plot_layout(layout)
+
+        dialog.SIG_ASSIGNMENTS_CHANGED.connect(preview)
+        if dialog.exec():
+            if not previewed:
+                preview()
+        else:
+            self.signal_axis_groups.clear()
+            self.signal_axis_groups.update(initial_groups)
+            if previewed:
+                self.set_signal_plot_layout(initial_layout)
+                self.signal_axis_groups.clear()
+                self.signal_axis_groups.update(initial_groups)
+
+    def _ensure_signal_axis_groups(self, oids: list[str]) -> dict[str, int]:
+        """Return axis assignments, creating a separate group for new signals."""
+        next_group = max(self.signal_axis_groups.values(), default=-1) + 1
+        for oid in oids:
+            if oid not in self.signal_axis_groups:
+                self.signal_axis_groups[oid] = next_group
+                next_group += 1
+        return {oid: self.signal_axis_groups[oid] for oid in oids}
+
+    def _refresh_signal_plot_layout(
+        self,
+        _what: str,
+        _update_items: bool,
+        force: bool,
+        _only_visible: bool,
+        _only_existing: bool,
+    ) -> None:
+        """Update the docked multi-signal view after plot or selection changes."""
+        oids = self.objview.get_sel_object_uuids(include_groups=True)
+        self.signal_layout_bar.setVisible(len(oids) >= 2)
+        if not self.plothandler.auto_refresh_enabled and not force:
+            return
+        if self.signal_plot_layout == "overlay":
+            self.dockableplotwidget.show_main_plot_view()
+            return
+
+        current_obj = self.objview.get_current_object()
+        if current_obj is not None:
+            current_oid = get_uuid(current_obj)
+            if current_oid in oids:
+                oids = [current_oid, *(oid for oid in oids if oid != current_oid)]
+        if len(oids) < 2:
+            self.dockableplotwidget.show_main_plot_view()
+            return
+
+        objects = self.objmodel.get_objects(oids)
+        assignments = self._ensure_signal_axis_groups(oids)
+        objects_by_group: dict[int, list[SignalObj]] = {}
+        for oid, obj in zip(oids, objects):
+            objects_by_group.setdefault(assignments[oid], []).append(obj)
+
+        placements = []
+        sync_groups: dict[tuple[str, str], list[str]] = {}
+        for index, group_objects in enumerate(objects_by_group.values()):
+            first_obj = group_objects[0]
+            title = (
+                self.mainwindow.render_object_title(first_obj.title)
+                if len(group_objects) == 1
+                else _("Axis group %d") % (index + 1)
+            )
+            xlabel = first_obj.xlabel or "X"
+            ylabel = first_obj.ylabel or "Y"
+            if first_obj.xunit:
+                xlabel = f"{xlabel} ({first_obj.xunit})"
+            if first_obj.yunit:
+                ylabel = f"{ylabel} ({first_obj.yunit})"
+            plot = BasePlot(
+                options=BasePlotOptions(
+                    title=title,
+                    xlabel=xlabel,
+                    ylabel=ylabel,
+                    type="curve",
+                )
+            )
+            group_sync_keys = set()
+            for obj in group_objects:
+                rendered_title = self.mainwindow.render_object_title(obj.title)
+                adapter = create_adapter_from_object(obj)
+                item = adapter.make_item()
+                item.param.label = rendered_title
+                item.param.update_item(item)
+                item.set_readonly(True)
+                plot.add_item(item)
+                if obj.roi is not None:
+                    roi_adapter = create_adapter_from_object(obj.roi)
+                    for roi_item in roi_adapter.iterate_roi_items(
+                        obj,
+                        fmt=adapter.get_obj_option("format"),
+                        lbl=adapter.get_obj_option("showlabel"),
+                        editable=False,
+                    ):
+                        plot.add_item(roi_item)
+                self.add_readonly_annotations_to_plot(obj, plot)
+                xunit = (obj.xunit or "").strip()
+                xlabel_key = (obj.xlabel or "").strip().casefold()
+                if xunit:
+                    group_sync_keys.add(("unit", xunit))
+                elif xlabel_key:
+                    group_sync_keys.add(("label", xlabel_key))
+                else:
+                    group_sync_keys.add(None)
+            if len(group_objects) > 1:
+                plot.add_item(make.legend("TR"))
+            plot_id = str(index + 1)
+            if self.signal_plot_layout == "vertical":
+                row, col = index, 0
+            else:
+                row, col = 0, index
+            placements.append((row, col, plot_id, plot))
+            if len(group_sync_keys) == 1:
+                sync_key = next(iter(group_sync_keys))
+                if sync_key is not None:
+                    sync_groups.setdefault(sync_key, []).append(plot_id)
+
+        self.dockableplotwidget.show_multi_plot_view(
+            placements, list(objects_by_group.values()), list(sync_groups.values())
+        )
+
+    def create_signals_layout_dialog(
+        self,
+        layout: Literal["overlay", "vertical", "horizontal"],
+        oids: list[str] | None = None,
+    ) -> SyncPlotDialog | None:
+        """Create a dialog displaying multiple signals in the requested layout.
+
+        Args:
+            layout: Overlay all signals on one plot, or arrange plots vertically
+             or horizontally.
+            oids: Object IDs. If None, use the current selection.
+
+        Returns:
+            Configured dialog, or None if fewer than two signals are selected.
+        """
+        if oids is None:
+            oids = self.objview.get_sel_object_uuids(include_groups=True)
+        if len(oids) < 2:
+            return None
+
+        objects = self.objmodel.get_objects(oids)
+        titles = {
+            "overlay": _("View signals overlaid"),
+            "vertical": _("View signals vertically"),
+            "horizontal": _("View signals horizontally"),
+        }
+        dlg = SyncPlotDialog(title=titles[layout], toolbar=False)
+        dlg.setObjectName(f"{self.PANEL_STR_ID}_multi_signal_{layout}")
+
+        if layout == "overlay":
+            plot = BasePlot(options=BasePlotOptions(title=titles[layout], type="curve"))
+            for obj in objects:
+                adapter = create_adapter_from_object(obj)
+                item = adapter.make_item()
+                item.param.label = self.mainwindow.render_object_title(obj.title)
+                item.param.update_item(item)
+                item.set_readonly(True)
+                plot.add_item(item)
+                if obj.roi is not None:
+                    roi_adapter = create_adapter_from_object(obj.roi)
+                    for roi_item in roi_adapter.iterate_roi_items(
+                        obj,
+                        fmt=adapter.get_obj_option("format"),
+                        lbl=adapter.get_obj_option("showlabel"),
+                        editable=False,
+                    ):
+                        plot.add_item(roi_item)
+                self.add_readonly_annotations_to_plot(obj, plot)
+            dlg.add_plot(0, 0, plot, sync=True)
+        else:
+            for index, obj in enumerate(objects):
+                rendered_title = self.mainwindow.render_object_title(obj.title)
+                plot = BasePlot(
+                    options=BasePlotOptions(title=rendered_title, type="curve")
+                )
+                adapter = create_adapter_from_object(obj)
+                item = adapter.make_item()
+                item.param.label = rendered_title
+                item.param.update_item(item)
+                item.set_readonly(True)
+                plot.add_item(item)
+                if obj.roi is not None:
+                    roi_adapter = create_adapter_from_object(obj.roi)
+                    for roi_item in roi_adapter.iterate_roi_items(
+                        obj,
+                        fmt=adapter.get_obj_option("format"),
+                        lbl=adapter.get_obj_option("showlabel"),
+                        editable=False,
+                    ):
+                        plot.add_item(roi_item)
+                self.add_readonly_annotations_to_plot(obj, plot)
+                if layout == "vertical":
+                    row, col = index, 0
+                else:
+                    row, col = 0, index
+                dlg.add_plot(row, col, plot, sync=True)
+
+        dlg.finalize_configuration()
+        num_rows = 1 if layout == "horizontal" else len(objects)
+        num_cols = len(objects) if layout == "horizontal" else 1
+        if layout == "overlay":
+            num_rows = num_cols = 1
+        dlg.resize(
+            20 + 440 * num_cols,
+            20 + 400 * num_rows,
+        )
+        return dlg
+
+    def view_signals_layout(
+        self,
+        layout: Literal["overlay", "vertical", "horizontal"],
+        oids: list[str] | None = None,
+    ) -> None:
+        """View selected signals in an overlay, vertical or horizontal layout."""
+        dlg = self.create_signals_layout_dialog(layout, oids)
+        if dlg is not None:
+            exec_dialog(dlg)
 
     def deserialize_object_from_hdf5(
         self, reader: NativeH5Reader, name: str, reset_all: bool = False

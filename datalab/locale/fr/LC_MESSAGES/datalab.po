@@ -50,6 +50,78 @@ msgstr "Nouvelle conversation"
 msgid "History…"
 msgstr "Historique…"
 
+msgid "Signal plot layout"
+msgstr "Disposition des graphiques de signaux"
+
+msgid "Organize axes..."
+msgstr "Organiser les axes..."
+
+msgid "Assign selected signals to shared axes"
+msgstr "Affecter les signaux sélectionnés à des axes communs"
+
+msgid "Organize signal axes"
+msgstr "Organiser les axes des signaux"
+
+msgid "Axis group"
+msgstr "Groupe d'axes"
+
+msgid "Axis %d"
+msgstr "Axe %d"
+
+msgid "Add axis"
+msgstr "Ajouter un axe"
+
+msgid "All on one axis"
+msgstr "Tous sur un axe"
+
+msgid "One axis per signal"
+msgstr "Un axe par signal"
+
+msgid "Signals in one group share the same axes; check their labels and units."
+msgstr "Les signaux d'un même groupe partagent les mêmes axes ; vérifiez leurs libellés et leurs unités."
+
+msgid "Warning: signals assigned to the same axis have different X labels or units. No unit conversion is performed."
+msgstr "Attention : les signaux affectés au même axe ont des libellés ou des unités X différents. Aucune conversion d'unité n'est effectuée."
+
+msgid "Image plot layout"
+msgstr "Disposition des graphiques d'images"
+
+msgid "Overlay"
+msgstr "Superposition"
+
+msgid "Vertical"
+msgstr "Vertical"
+
+msgid "Spatial"
+msgstr "Spatial"
+
+msgid "Grid"
+msgstr "Grille"
+
+msgid "Display selected signals on the same plot"
+msgstr "Afficher les signaux sélectionnés sur le même graphique"
+
+msgid "Display selected signals in vertically stacked plots"
+msgstr "Afficher les signaux sélectionnés dans des graphiques empilés verticalement"
+
+msgid "Display selected signals in horizontally arranged plots"
+msgstr "Afficher les signaux sélectionnés dans des graphiques disposés horizontalement"
+
+msgid "Display selected images in their physical positions"
+msgstr "Afficher les images sélectionnées à leurs positions physiques"
+
+msgid "Display selected images in a grid of independent plots"
+msgstr "Afficher les images sélectionnées dans une grille de graphiques indépendants"
+
+msgid "View signals overlaid"
+msgstr "Afficher les signaux superposés"
+
+msgid "View signals vertically"
+msgstr "Afficher les signaux verticalement"
+
+msgid "View signals horizontally"
+msgstr "Afficher les signaux horizontalement"
+
 msgid "Browse, load or delete past conversations."
 msgstr "Parcourir, charger ou supprimer les conversations passées."
 
@@ -482,6 +554,9 @@ msgstr "Supprimer toutes les métadonnées liées à l'objet"
 
 msgid "Annotations"
 msgstr "Annotations"
+
+msgid "Reference: %s"
+msgstr "Référence : %s"
 
 msgid "Copy annotations"
 msgstr "Copier les annotations"

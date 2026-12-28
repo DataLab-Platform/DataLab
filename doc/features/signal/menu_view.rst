@@ -14,6 +14,39 @@ The "View" menu allows you to visualize the current signal or group of signals.
 It also allows you to show/hide titles, to enable/disable anti-aliasing, or to
 refresh the visualization.
 
+Signal plot layout
+^^^^^^^^^^^^^^^^^^
+
+When multiple signals are selected, the buttons above the signal view choose
+between **Overlay**, **Vertical**, and **Horizontal** layouts. Use
+**Organize axes...** to choose which signals share a plot. The same choices
+are available in the "View" menu. Split views are read-only; select a single
+signal to restore its usual editing tools.
+
+Even when auto-refresh is disabled, changing the layout or organizing axes
+updates the view with the current data.
+
+Split views use the scale settings of their signals. With automatic scaling
+enabled, refreshing resets the zoom; otherwise, the configured bounds apply.
+Synchronized X axes combine the bounds of their signals.
+
+When the plots do not all fit in the view, use the scroll bars to reach the
+remaining signals.
+
+**Save as**, **Copy to clipboard** and **Print** export the complete signal
+layout, including plots outside the visible scroll area. Printing fits the
+complete layout on one page.
+
+Each split plot displays the annotations of its signals in read-only mode.
+
+In **Organize axes...**, **One axis per signal** keeps existing distinct
+assignments and reuses available axes before adding any new ones.
+
+Changes to axis assignments are previewed immediately while the dialog is
+open. The preview switches **Overlay** to **Vertical** so that the groups are
+visible; an existing **Vertical** or **Horizontal** layout is kept. Cancel
+restores the previous assignments and layout.
+
 View in a new window
 ^^^^^^^^^^^^^^^^^^^^
 
@@ -37,6 +70,11 @@ window) as well as to add or edit annotations.
 
 Annotations are used to add comments or labels to the data, and they can be used
 to highlight specific events or regions of interest.
+
+When several signals are selected, the editor identifies a reference signal.
+Its existing annotations can be edited; the other signals' annotations are
+read-only. New annotations are added to all signals selected when the window
+was opened, without replacing their existing annotations.
 
 .. note::
     The annotations are stored with the signal (separately from its metadata), so

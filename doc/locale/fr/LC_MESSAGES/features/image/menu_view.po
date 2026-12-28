@@ -23,6 +23,24 @@ msgstr "Lorsque le \"Panneau Image\" est sélectionné, les menus et barres d'ou
 msgid "The \"View\" menu allows you to visualize the current image or group of images. It also allows you to show/hide titles, to show/hide the contrast panel, to refresh the visualization, and so on."
 msgstr "Le menu \"Affichage\" permet de visualiser l'image courante ou un groupe d'images. Il permet également d'afficher/cacher les titres, d'afficher/cacher le panneau de contraste, de rafraîchir la visualisation, etc."
 
+msgid "Image plot layout"
+msgstr "Disposition des graphiques d'images"
+
+msgid "When multiple images are selected, the buttons above the image view switch between **Grid**, which displays each image in its own plot, and **Spatial**, which displays images in their physical positions. The same choices are available in the \"View\" menu. The grid view is read-only; select a single image to restore its usual editing tools."
+msgstr "Lorsque plusieurs images sont sélectionnées, les boutons situés au-dessus de la vue image permettent de choisir entre **Grille**, qui affiche chaque image dans son propre graphique, et **Spatial**, qui affiche les images à leurs positions physiques. Les mêmes choix sont disponibles dans le menu \"Affichage\". La grille est en lecture seule ; sélectionnez une seule image pour retrouver ses outils d'édition habituels."
+
+msgid "Even when auto-refresh is disabled, changing the layout updates the view with the current data."
+msgstr "Même lorsque le rafraîchissement automatique est désactivé, changer la disposition actualise la vue avec les données courantes."
+
+msgid "Each image uses its own scale settings. With automatic scaling enabled, refreshing resets the zoom; otherwise, the configured bounds apply."
+msgstr "Chaque image utilise ses propres paramètres d'échelle. Lorsque l'échelle automatique est activée, le rafraîchissement réinitialise le zoom ; sinon, les bornes configurées s'appliquent."
+
+msgid "**Save as**, **Copy to clipboard** and **Print** export the complete image grid, including plots outside the visible scroll area. Printing fits the complete grid on one page. **Save as** offers PNG for images."
+msgstr "**Enregistrer sous**, **Copier dans le presse-papiers** et **Imprimer** exportent toute la grille d'images, y compris les graphiques situés hors de la zone visible. L'impression ajuste l'ensemble de la grille sur une page. **Enregistrer sous** propose le format PNG pour les images."
+
+msgid "Each plot in the grid displays its image's annotations in read-only mode."
+msgstr "Chaque graphique de la grille affiche les annotations de son image en lecture seule."
+
 msgid "View in a new window"
 msgstr "Voir dans une nouvelle fenêtre"
 
@@ -55,6 +73,9 @@ msgstr "Cette option vous permet de modifier les annotations des images sélecti
 
 msgid "Annotations are used to add text, lines, rectangles, ellipses, and other geometrical shapes to the images. They are useful to highlight regions of interest, to add comments, to mark points, and so on."
 msgstr "Les annotations sont utilisées pour ajouter du texte, des lignes, des rectangles, des ellipses et d'autres formes géométriques aux images. Elles sont utiles pour mettre en évidence des régions d'intérêt, ajouter des commentaires, marquer des points, etc."
+
+msgid "When several images are selected, the editor identifies a reference image. Its existing annotations can be edited; the other images' annotations are read-only. New annotations are added to all images selected when the window was opened, without replacing their existing annotations."
+msgstr "Lorsque plusieurs images sont sélectionnées, l'éditeur indique une image de référence. Ses annotations existantes peuvent être modifiées ; celles des autres images sont en lecture seule. Les nouvelles annotations sont ajoutées à toutes les images sélectionnées à l'ouverture de la fenêtre, sans remplacer leurs annotations existantes."
 
 msgid "The annotations are stored with the image (separately from its metadata), so they are persistent and will be displayed every time you visualize the image."
 msgstr "Les annotations sont enregistrées avec l'image (séparément de ses métadonnées), elles sont donc persistantes et seront affichées chaque fois que vous visualiserez l'image."

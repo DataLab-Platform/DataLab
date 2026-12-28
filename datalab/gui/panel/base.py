@@ -2262,7 +2262,7 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
         self.annotations_clipboard: list[dict[str, Any]] = []
         self.__roi_clipboard: TypeROI | None = None
         self.context_menu = QW.QMenu()
-        self.__separate_views: dict[QW.QDialog, TypeObj] = {}
+        self.__separate_views: dict[QW.QDialog, tuple[list[TypeObj], set[Any]]] = {}
 
     def closeEvent(self, event):
         """Reimplement QMainWindow method"""
@@ -3023,8 +3023,8 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
         sel_objects = sorted(sel_objects, key=get_short_id, reverse=True)
         for obj in sel_objects:
             dlg_list: list[QW.QDialog] = []
-            for dlg, obj_i in self.__separate_views.items():
-                if obj_i is obj:
+            for dlg, (view_objects, _items) in self.__separate_views.items():
+                if any(view_obj is obj for view_obj in view_objects):
                     dlg_list.append(dlg)
             for dlg in dlg_list:
                 dlg.done(QW.QDialog.DialogCode.Rejected)
@@ -4448,12 +4448,25 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
             QW.QMessageBox.warning(self, _("Select source objects"), msg)
 
     # ------Plotting data in modal dialogs----------------------------------------------
-    def add_plot_items_to_dialog(self, dlg: PlotDialog, oids: list[str]) -> None:
+    @staticmethod
+    def add_readonly_annotations_to_plot(obj: TypeObj, plot: BasePlot) -> None:
+        """Add an object's annotations to a plot without its ROI or result shapes."""
+        adapter = create_adapter_from_object(obj)
+        for item in adapter.iterate_shape_items(editable=False):
+            if adapter.annotation_adapter.is_annotation_item(item):
+                plot.add_item(item)
+
+    def add_plot_items_to_dialog(
+        self, dlg: PlotDialog, oids: list[str]
+    ) -> PlotDialog | None:
         """Add plot items to dialog
 
         Args:
             dlg: Dialog
             oids: Object IDs
+
+        Returns:
+            Dialog, or None if item creation was canceled.
         """
         objs = self.objmodel.get_objects(oids)
         plot = dlg.get_plot()
@@ -4493,7 +4506,8 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
         """
         if oids is None:
             oids = self.objview.get_sel_object_uuids(include_groups=True)
-        obj = self.objmodel[oids[-1]]  # last selected object
+        objects = self.objmodel.get_objects(oids)
+        obj = objects[-1]  # last selected object
 
         # Create a new dialog and add plot items to it
         dlg = self.create_new_dialog(
@@ -4507,7 +4521,9 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
         )
         if dlg is None:
             return None
-        self.add_plot_items_to_dialog(dlg, oids)
+        if self.add_plot_items_to_dialog(dlg, oids) is None:
+            dlg.deleteLater()
+            return None
 
         mgr = dlg.get_manager()
         toolbar = QW.QToolBar(_("Annotations"), self)
@@ -4516,6 +4532,11 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
         toolbar.setToolButtonStyle(QC.Qt.ToolButtonTextUnderIcon)
         for tool in self.ANNOTATION_TOOLS:
             mgr.add_tool(tool, toolbar_id=id(toolbar))
+        if len(objects) > 1:
+            title = self.mainwindow.render_object_title(obj.title)
+            label = QW.QLabel(_("Reference: %s") % title, toolbar)
+            label.setTextFormat(QC.Qt.PlainText)
+            toolbar.addWidget(label)
 
         def toggle_annotations(enabled: bool):
             """Toggle annotation tools / edit buttons visibility"""
@@ -4539,10 +4560,13 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
         for item in plot.items:
             item.set_selectable(False)
         adapter = create_adapter_from_object(obj)
+
         for item in adapter.iterate_shape_items(editable=True):
             plot.add_item(item)
             adapter.annotation_adapter.capture_item_reference(item)
-        self.__separate_views[dlg] = obj
+        for other in objects[:-1]:
+            self.add_readonly_annotations_to_plot(other, plot)
+        self.__separate_views[dlg] = (objects, set(plot.get_items()))
         toggle_annotations(edit_annotations)
         if len(oids) > 1:
             # If multiple objects are displayed, show the item list panel
@@ -4563,7 +4587,8 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
         """
         dlg: PlotDialog = self.sender()
         if result == QW.QDialog.DialogCode.Accepted:
-            obj = self.__separate_views[dlg]
+            objects, original_items = self.__separate_views[dlg]
+            obj = objects[-1]
             adapter = create_adapter_from_object(obj)
             rw_items = []
             for item in dlg.get_plot().get_items():
@@ -4572,6 +4597,12 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
                 ) and is_plot_item_serializable(item):
                     rw_items.append(item)
             adapter.set_annotations_from_items(rw_items)
+            new_items = [item for item in rw_items if item not in original_items]
+            if new_items:
+                for other in objects[:-1]:
+                    create_adapter_from_object(other).add_annotations_from_items(
+                        new_items
+                    )
             self.selection_changed(update_items=True)
         self.__separate_views.pop(dlg)
         dlg.deleteLater()
@@ -4619,8 +4650,15 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
 
             # Add ROI items if available
             if obj.roi is not None:
-                for roi_item in adapter.iterate_roi_items(editable=False):
+                roi_adapter = create_adapter_from_object(obj.roi)
+                for roi_item in roi_adapter.iterate_roi_items(
+                    obj,
+                    fmt=adapter.get_obj_option("format"),
+                    lbl=adapter.get_obj_option("showlabel"),
+                    editable=False,
+                ):
                     plot.add_item(roi_item)
+            self.add_readonly_annotations_to_plot(obj, plot)
 
             # Add to synchronized dialog
             dlg.add_plot(row, col, plot, sync=True)
@@ -4694,7 +4732,8 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
             A tuple containing the ROI object and a boolean indicating whether the
             dialog was accepted or not.
         """
-        obj = self.objview.get_sel_objects(include_groups=True)[-1]
+        objects = self.objview.get_sel_objects(include_groups=True)
+        obj = objects[-1]
         # Use get() instead of [] to avoid KeyError if the plot item doesn't exist
         # (can happen when "auto refresh" is disabled or in "show first only" mode
         # where not all objects have plot items created yet)
@@ -4710,6 +4749,18 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
             source_panel=self,
             size=self.get_dialog_size(),
         )
+        if isinstance(obj, SignalObj):
+            plot = roi_editor.get_plot()
+            for other in objects[:-1]:
+                existing_item = self.plothandler.get(get_uuid(other))
+                item = create_adapter_from_object(other).make_item(
+                    update_from=existing_item
+                )
+                item.param.label = self.mainwindow.render_object_title(other.title)
+                item.param.update_item(item)
+                item.set_selectable(False)
+                item.set_readonly(True)
+                plot.add_item(item, z=0)
         # Propagate the source plot axis scales (e.g. log) to the ROI editor
         # so that signals/images displayed with non-linear scales keep the same
         # representation in the ROI editor dialog (see issue: ROI editor was
@@ -4719,6 +4770,8 @@ class BaseDataPanel(AbstractPanel, Generic[TypeObj, TypeROI, TypeROIEditor]):
             src_plot.get_axis_scale("bottom"),
             src_plot.get_axis_scale("left"),
         )
+        if isinstance(obj, SignalObj) and len(objects) > 1:
+            roi_editor.get_plot().do_autoscale()
         if exec_dialog(roi_editor):
             return roi_editor.get_roieditor_results()
         return None

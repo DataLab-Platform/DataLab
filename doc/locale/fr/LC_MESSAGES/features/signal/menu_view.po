@@ -23,6 +23,33 @@ msgstr "Lorsque le \"Panneau Signal\" est sélectionné, les menus et barres d'o
 msgid "The \"View\" menu allows you to visualize the current signal or group of signals. It also allows you to show/hide titles, to enable/disable anti-aliasing, or to refresh the visualization."
 msgstr "Le menu \"Affichage\" permet de visualiser le signal ou le groupe de signaux courant. Il permet également d'afficher/cacher les titres, d'activer/désactiver l'anticrénelage, ou encore de rafraîchir la visualisation."
 
+msgid "Signal plot layout"
+msgstr "Disposition des graphiques de signaux"
+
+msgid "When multiple signals are selected, the buttons above the signal view choose between **Overlay**, **Vertical**, and **Horizontal** layouts. Use **Organize axes...** to choose which signals share a plot. The same choices are available in the \"View\" menu. Split views are read-only; select a single signal to restore its usual editing tools."
+msgstr "Lorsque plusieurs signaux sont sélectionnés, les boutons situés au-dessus de la vue signal permettent de choisir entre les dispositions **Superposition**, **Vertical** et **Horizontal**. Utilisez **Organiser les axes...** pour choisir les signaux qui partagent un graphique. Les mêmes choix sont disponibles dans le menu \"Affichage\". Les vues séparées sont en lecture seule ; sélectionnez un seul signal pour retrouver ses outils d'édition habituels."
+
+msgid "Even when auto-refresh is disabled, changing the layout or organizing axes updates the view with the current data."
+msgstr "Même lorsque le rafraîchissement automatique est désactivé, changer la disposition ou organiser les axes actualise la vue avec les données courantes."
+
+msgid "Split views use the scale settings of their signals. With automatic scaling enabled, refreshing resets the zoom; otherwise, the configured bounds apply. Synchronized X axes combine the bounds of their signals."
+msgstr "Les vues séparées utilisent les paramètres d'échelle de leurs signaux. Lorsque l'échelle automatique est activée, le rafraîchissement réinitialise le zoom ; sinon, les bornes configurées s'appliquent. Les axes X synchronisés combinent les bornes de leurs signaux."
+
+msgid "When the plots do not all fit in the view, use the scroll bars to reach the remaining signals."
+msgstr "Lorsque tous les graphiques ne tiennent pas dans la vue, utilisez les barres de défilement pour accéder aux autres signaux."
+
+msgid "**Save as**, **Copy to clipboard** and **Print** export the complete signal layout, including plots outside the visible scroll area. Printing fits the complete layout on one page."
+msgstr "**Enregistrer sous**, **Copier dans le presse-papiers** et **Imprimer** exportent toute la disposition des signaux, y compris les graphiques situés hors de la zone visible. L'impression ajuste l'ensemble de la disposition sur une page."
+
+msgid "Each split plot displays the annotations of its signals in read-only mode."
+msgstr "Chaque graphique séparé affiche les annotations de ses signaux en lecture seule."
+
+msgid "In **Organize axes...**, **One axis per signal** keeps existing distinct assignments and reuses available axes before adding any new ones."
+msgstr "Dans **Organiser les axes...**, **Un axe par signal** conserve les affectations distinctes existantes et réutilise les axes disponibles avant d'en ajouter."
+
+msgid "Changes to axis assignments are previewed immediately while the dialog is open. The preview switches **Overlay** to **Vertical** so that the groups are visible; an existing **Vertical** or **Horizontal** layout is kept. Cancel restores the previous assignments and layout."
+msgstr "Les modifications d'affectation des axes sont visibles immédiatement pendant que la fenêtre est ouverte. L'aperçu remplace **Superposition** par **Vertical** afin de rendre les groupes visibles ; une disposition **Vertical** ou **Horizontal** déjà choisie est conservée. Annuler restaure les affectations et la disposition précédentes."
+
 msgid "View in a new window"
 msgstr "Voir dans une nouvelle fenêtre"
 
@@ -46,6 +73,9 @@ msgstr "Cette option vous permet d'afficher les signaux sélectionnés dans une 
 
 msgid "Annotations are used to add comments or labels to the data, and they can be used to highlight specific events or regions of interest."
 msgstr "Les annotations sont utilisées pour ajouter des commentaires ou des étiquettes aux données, et elles peuvent être utilisées pour mettre en évidence des événements spécifiques ou des régions d'intérêt."
+
+msgid "When several signals are selected, the editor identifies a reference signal. Its existing annotations can be edited; the other signals' annotations are read-only. New annotations are added to all signals selected when the window was opened, without replacing their existing annotations."
+msgstr "Lorsque plusieurs signaux sont sélectionnés, l'éditeur indique un signal de référence. Ses annotations existantes peuvent être modifiées ; celles des autres signaux sont en lecture seule. Les nouvelles annotations sont ajoutées à tous les signaux sélectionnés à l'ouverture de la fenêtre, sans remplacer leurs annotations existantes."
 
 msgid "The annotations are stored with the signal (separately from its metadata), so they are persistent and will be displayed every time you visualize the signal."
 msgstr "Les annotations sont enregistrées avec le signal (séparément de ses métadonnées), elles sont donc persistantes et seront affichées chaque fois que vous visualiserez le signal."

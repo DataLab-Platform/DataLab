@@ -4082,7 +4082,7 @@ class BaseProcessor(QC.QObject, Generic[TypeROI, TypeROIParam]):
                     if mode == "apply":
                         # Apply ROI to all selected objects
                         for obj_i in objs:
-                            obj_i.roi = edited_roi
+                            obj_i.roi = copy.deepcopy(edited_roi)
                         self._record_roi_mutation(
                             _("Edit regions of interest graphically"),
                             objs,
@@ -4165,11 +4165,10 @@ class BaseProcessor(QC.QObject, Generic[TypeROI, TypeROIParam]):
                 )
                 == QW.QMessageBox.Yes
             ):
-                obj.roi.single_rois.pop(roi_index)
+                roi = copy.deepcopy(obj.roi)
+                roi.single_rois.pop(roi_index)
                 # If no ROIs left, set roi to None
-                if len(obj.roi.single_rois) == 0:
-                    obj.roi = None
-                obj.mark_roi_as_changed()
+                obj.roi = roi if roi.single_rois else None
                 self._record_roi_mutation(
                     _("Remove ROI '%s'") % roi_title, [obj], obj.roi
                 )

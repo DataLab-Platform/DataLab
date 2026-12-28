@@ -34,6 +34,10 @@ The "ROI" menu allows you to:
 
 - "Edit graphically" |edit_roi|: open a dialog box to manage ROI associated with the selected image (add, remove, move, resize, etc.). The ROI definition dialog is exactly the same as ROI extraction (see below).
 
+  When multiple images are selected, the editor displays one reference image.
+  Accepted changes are applied to all selected images. Each image retains
+  its own ROI, so subsequent edits to one do not change the others.
+
 .. figure:: /images/shots/i_roi_editor.png
 
     An image with an ROI.

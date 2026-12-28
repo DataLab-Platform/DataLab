@@ -25,6 +25,7 @@ Image ROI editor
 from __future__ import annotations
 
 import abc
+import copy
 import re
 from typing import TYPE_CHECKING, Any, Generic, Literal, TypeVar, Union
 
@@ -292,7 +293,7 @@ class BaseROIEditor(
         else:
             # In "apply" or "extract" mode, we want to show the object's ROI
             # if it exists, otherwise create a new empty ROI
-            roi = obj.roi
+            roi = copy.deepcopy(obj.roi)
         if roi is None:
             roi = self.get_obj_roi_class()()
         self.__roi: TypeROI = roi

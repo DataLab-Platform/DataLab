@@ -361,7 +361,7 @@ def test_entry_point_metadata_failure_preserves_convention_discovery(
     )
     monkeypatch.setattr(
         "datalab.plugins.base.pkgutil.iter_modules",
-        lambda: [(object(), module_name, False)],
+        lambda: [(importlib.machinery.PathFinder, module_name, False)],
     )
     monkeypatch.setattr("datalab.plugins.base.importlib.import_module", import_module)
     monkeypatch.setattr(Conf.plugins_enabled, "get", lambda: True)
@@ -554,7 +554,7 @@ def test_same_target_from_entry_point_and_convention_is_merged(
     )
     monkeypatch.setattr(
         "datalab.plugins.base.pkgutil.iter_modules",
-        lambda: [(object(), module_name, False)],
+        lambda: [(importlib.machinery.PathFinder, module_name, False)],
     )
     monkeypatch.setattr("datalab.plugins.base.importlib.import_module", import_module)
     monkeypatch.setattr(Conf.plugins_enabled, "get", lambda: True)

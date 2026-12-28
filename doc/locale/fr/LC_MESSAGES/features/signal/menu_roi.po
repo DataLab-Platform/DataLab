@@ -55,6 +55,9 @@ msgstr "\"Édition graphique\" |edit_roi| : ajouter, supprimer, déplacer ou red
 msgid "edit_roi"
 msgstr ""
 
+msgid "When multiple signals are selected, they are overlaid in the dialog, regardless of the main plot layout. The ROI of the reference signal is used as the starting point. Changes are applied to all selected signals; later edits affect only the selection."
+msgstr "Lorsque plusieurs signaux sont sélectionnés, ils sont superposés dans la boîte de dialogue, quelle que soit la disposition du graphique principal. La ROI du signal de référence sert de point de départ. Les modifications sont appliquées à tous les signaux sélectionnés ; les éditions ultérieures n'affectent que la sélection."
+
 msgid "A signal with an ROI."
 msgstr "Un signal avec une ROI."
 

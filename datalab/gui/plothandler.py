@@ -35,7 +35,7 @@ from weakref import WeakKeyDictionary, WeakSet
 import numpy as np
 from plotpy.constants import PlotType
 from plotpy.items import CurveItem, GridItem, LegendBoxItem, MaskedXYImageItem
-from plotpy.plot import PlotOptions
+from plotpy.plot import BasePlot, PlotOptions
 from qtpy import QtWidgets as QW
 from qwt import QwtDateTimeScaleDraw, QwtScaleDraw
 from sigima.objects import ImageObj, SignalObj, TypeObj
@@ -70,6 +70,50 @@ def calc_data_hash(obj: SignalObj | ImageObj) -> str:
         return hashlib.sha1(np.ascontiguousarray(obj.xydata)).hexdigest()
     # For images, hash only the image data
     return hashlib.sha1(np.ascontiguousarray(obj.data)).hexdigest()
+
+
+def update_scale_settings(
+    obj: SignalObj | ImageObj, scales: dict[str, float | bool]
+) -> None:
+    """Combine the scale settings of objects sharing a plot."""
+    for key in (
+        "xscalelog",
+        "xscalemin",
+        "xscalemax",
+        "yscalelog",
+        "yscalemin",
+        "yscalemax",
+    ):
+        value = getattr(obj, key)
+        if value is not None:
+            combine = min if "min" in key else max
+            scales[key] = combine(scales.get(key, value), value)
+
+
+def apply_scale_settings(
+    plot: BasePlot, autoscale: bool, scales: dict[str, float | bool]
+) -> None:
+    """Apply the scale settings of objects sharing a plot."""
+    for axis_name, axis in (("bottom", "x"), ("left", "y")):
+        axis_id = plot.get_axis_id(axis_name)
+        scalelog = scales.get(f"{axis}scalelog")
+        if scalelog is not None:
+            plot.set_axis_scale(axis_id, "log" if scalelog else "lin", autoscale=False)
+    if autoscale:
+        plot.do_autoscale(replot=False)
+    else:
+        for axis_name, axis in (("bottom", "x"), ("left", "y")):
+            axis_id = plot.get_axis_id(axis_name)
+            new_vmin = scales.get(f"{axis}scalemin")
+            new_vmax = scales.get(f"{axis}scalemax")
+            if new_vmin is not None or new_vmax is not None:
+                plot.do_autoscale(replot=False, axis_id=axis_id)
+                vmin, vmax = plot.get_axis_limits(axis_id)
+                plot.set_axis_limits(
+                    axis_id,
+                    new_vmin if new_vmin is not None else vmin,
+                    new_vmax if new_vmax is not None else vmax,
+                )
 
 
 class BasePlotHandler(Generic[TypeObj, TypePlotItem]):  # type: ignore
@@ -389,6 +433,11 @@ class BasePlotHandler(Generic[TypeObj, TypePlotItem]):  # type: ignore
             self.plot.setAutoReplot(auto_replot)
             self.plot.replot()
 
+    @property
+    def auto_refresh_enabled(self) -> bool:
+        """Return whether automatic plot refresh is enabled."""
+        return self.__auto_refresh
+
     def set_auto_refresh(self, auto_refresh: bool) -> None:
         """Set auto refresh mode.
 
@@ -397,7 +446,7 @@ class BasePlotHandler(Generic[TypeObj, TypePlotItem]):  # type: ignore
         """
         self.__auto_refresh = auto_refresh
         if auto_refresh:
-            self.refresh_plot("selected")
+            self.panel.refresh_plot("selected")
 
     def set_show_first_only(self, show_first_only: bool) -> None:
         """Set show first only mode.
@@ -532,15 +581,7 @@ class BasePlotHandler(Generic[TypeObj, TypePlotItem]):  # type: ignore
         title_keys = ("title", "xlabel", "ylabel", "zlabel", "xunit", "yunit", "zunit")
         titles_dict = {}
         autoscale = False
-        scale_keys = (
-            "xscalelog",
-            "xscalemin",
-            "xscalemax",
-            "yscalelog",
-            "yscalemin",
-            "yscalemax",
-        )
-        scales_dict = {}
+        scales_dict: dict[str, float | bool] = {}
 
         if oids:
             if what != "existing" and only_visible:
@@ -574,13 +615,7 @@ class BasePlotHandler(Generic[TypeObj, TypePlotItem]):  # type: ignore
 
                         # Collecting scales information
                         autoscale = autoscale or obj.autoscale
-                        for key in scale_keys:
-                            scale = getattr(obj, key, None)
-                            if scale is not None:
-                                cmp = min if "min" in key else max
-                                scales_dict[key] = cmp(
-                                    scales_dict.get(key, scale), scale
-                                )
+                        update_scale_settings(obj, scales_dict)
 
                         # Update or add item to plot
                         item = self.get(oid)
@@ -617,25 +652,7 @@ class BasePlotHandler(Generic[TypeObj, TypePlotItem]):  # type: ignore
         self.plot.set_titles(**titles_dict)
 
         # Set scales
-        for axis_name, axis in (("bottom", "x"), ("left", "y")):
-            axis_id = self.plot.get_axis_id(axis_name)
-            scalelog = scales_dict.get(f"{axis}scalelog")
-            if scalelog is not None:
-                new_scale = "log" if scalelog else "lin"
-                self.plot.set_axis_scale(axis_id, new_scale, autoscale=False)
-        if autoscale:
-            self.plot.do_autoscale(replot=False)
-        else:
-            for axis_name, axis in (("bottom", "x"), ("left", "y")):
-                axis_id = self.plot.get_axis_id(axis_name)
-                new_vmin = scales_dict.get(f"{axis}scalemin")
-                new_vmax = scales_dict.get(f"{axis}scalemax")
-                if new_vmin is not None or new_vmax is not None:
-                    self.plot.do_autoscale(replot=False, axis_id=axis_id)
-                    vmin, vmax = self.plot.get_axis_limits(axis_id)
-                    new_vmin = new_vmin if new_vmin is not None else vmin
-                    new_vmax = new_vmax if new_vmax is not None else vmax
-                    self.plot.set_axis_limits(axis_id, new_vmin, new_vmax)
+        apply_scale_settings(self.plot, autoscale, scales_dict)
 
     def cleanup_dataview(self) -> None:
         """Clean up data view"""

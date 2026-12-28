@@ -1017,7 +1017,7 @@ class BaseActionHandler(metaclass=abc.ABCMeta):
                     triggered=lambda: self.panel.open_separate_view(
                         edit_annotations=True
                     ),
-                    select_condition=SelectCond.exactly_one,
+                    select_condition=SelectCond.at_least_one,
                 )
                 self.new_action(
                     _("Import annotations") + "...",
@@ -1502,6 +1502,31 @@ class SignalActionHandler(BaseActionHandler):
             self.action_for("signals_to_image", separator=True)
 
         with self.new_category(ActionCategory.VIEW):
+            with self.new_menu(_("Signal plot layout")):
+                self.new_action(
+                    _("Overlay"),
+                    triggered=lambda: self.panel.set_signal_plot_layout("overlay"),
+                    tip=_("Display selected signals on the same plot"),
+                    select_condition=SelectCond.at_least_one,
+                )
+                self.new_action(
+                    _("Vertical"),
+                    triggered=lambda: self.panel.set_signal_plot_layout("vertical"),
+                    tip=_("Display selected signals in vertically stacked plots"),
+                    select_condition=SelectCond.at_least_two,
+                )
+                self.new_action(
+                    _("Horizontal"),
+                    triggered=lambda: self.panel.set_signal_plot_layout("horizontal"),
+                    tip=_("Display selected signals in horizontally arranged plots"),
+                    select_condition=SelectCond.at_least_two,
+                )
+                self.new_action(
+                    _("Organize axes..."),
+                    triggered=self.panel.organize_signal_axes,
+                    tip=_("Assign selected signals to shared axes"),
+                    select_condition=SelectCond.at_least_two,
+                )
             antialiasing_action = self.new_action(
                 _("Curve anti-aliasing"),
                 icon_name="curve_antialiasing.svg",
@@ -1769,6 +1794,19 @@ class ImageActionHandler(BaseActionHandler):
 
         # MARK: VIEW
         with self.new_category(ActionCategory.VIEW):
+            with self.new_menu(_("Image plot layout")):
+                self.new_action(
+                    _("Spatial"),
+                    triggered=lambda: self.panel.set_image_plot_layout("spatial"),
+                    tip=_("Display selected images in their physical positions"),
+                    select_condition=SelectCond.at_least_one,
+                )
+                self.new_action(
+                    _("Grid"),
+                    triggered=lambda: self.panel.set_image_plot_layout("grid"),
+                    tip=_("Display selected images in a grid of independent plots"),
+                    select_condition=SelectCond.at_least_two,
+                )
             self.new_action(
                 _("View images side-by-side") + "...",
                 icon_name="new_window.svg",

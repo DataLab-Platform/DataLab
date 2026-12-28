@@ -49,6 +49,9 @@ msgstr "Le menu \"ROI\" vous permet de :"
 msgid "\"Edit graphically\" |edit_roi|: open a dialog box to manage ROI associated with the selected image (add, remove, move, resize, etc.). The ROI definition dialog is exactly the same as ROI extraction (see below)."
 msgstr "\"Édition graphique\" |edit_roi| : ouvrir une boîte de dialogue pour gérer les ROI associées à l'image sélectionnée (ajouter, supprimer, déplacer, redimensionner, etc.). La boîte de dialogue de définition des ROI est exactement la même que celle de l'extraction des ROI (voir ci-dessous)."
 
+msgid "When multiple images are selected, the editor displays one reference image. Accepted changes are applied to all selected images. Each image retains its own ROI, so subsequent edits to one do not change the others."
+msgstr "Lorsque plusieurs images sont sélectionnées, l'éditeur affiche une image de référence. Les modifications validées sont appliquées à toutes les images sélectionnées. Chaque image conserve sa propre ROI : les modifications ultérieures de l'une ne changent donc pas celles des autres."
+
 msgid "edit_roi"
 msgstr ""
 

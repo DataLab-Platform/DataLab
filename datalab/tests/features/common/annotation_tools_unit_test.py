@@ -181,6 +181,28 @@ def test_annotation_tools() -> None:
         check_annotation_tools(win.imagepanel, test_data.create_multigaussian_image)
 
 
+@pytest.mark.parametrize("kind", ["signal", "image"])
+def test_annotation_tool_adds_to_multiple_objects(kind: str) -> None:
+    """Drawing in the annotation editor adds the new annotation to each selection."""
+    with datalab_test_app_context(exec_loop=False) as win:
+        if kind == "signal":
+            panel = win.signalpanel
+            create_object = test_data.create_paracetamol_signal
+        else:
+            panel = win.imagepanel
+            create_object = test_data.create_multigaussian_image
+        objects = [create_object(), create_object()]
+        for obj in objects:
+            panel.add_object(obj)
+        panel.objview.select_objects([1, 2])
+        dlg = open_annotation_editor(panel)
+        assert len(draw_with_tool(dlg, AnnotatedRectangleTool)) == 1
+        dlg.done(QW.QDialog.DialogCode.Accepted)
+        for obj in objects:
+            [annotation] = obj.get_graphical_annotations()
+            assert isinstance(annotation, RectangleAnnotation)
+
+
 def test_signal_segment_without_computations() -> None:
     """Segments drawn on signals must not show their length and angle"""
     with datalab_test_app_context() as win:
