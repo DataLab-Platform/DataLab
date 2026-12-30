@@ -1181,12 +1181,17 @@ def _holds_plugin_modules(directory: str) -> bool:
     return False
 
 
-def _get_plugin_search_paths() -> list[str]:
+def get_plugin_search_paths() -> list[str]:
     """Return the directories searched for plugins, in discovery order.
 
+    User-configured directories precede the default plugin directory and the
+    application/environment directories. Paths are resolved and deduplicated.
     The ``src`` subfolder of a plugin project is searched too when it holds
     ``datalab_*`` modules or packages, so that users may simply add the project
     folder.
+
+    Returns:
+        A new list of search paths, without changing ``sys.path`` or configuration.
     """
     paths: list[str] = []
     for path in (
@@ -1203,7 +1208,7 @@ def _get_plugin_search_paths() -> list[str]:
 
 def _extend_sys_path_with_plugin_paths() -> None:
     """Append the plugin search paths missing from ``sys.path``."""
-    for path in _get_plugin_search_paths():
+    for path in get_plugin_search_paths():
         if path not in sys.path:
             sys.path.append(path)
 

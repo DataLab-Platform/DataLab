@@ -40,6 +40,7 @@ if TYPE_CHECKING:
         discover_v020_plugins,
         format_tool_requirement,
         get_available_plugins,
+        get_plugin_search_paths,
         migrate_enabled_plugin_ids,
         reload_plugin_modules,
     )
@@ -61,6 +62,7 @@ __all__ = [
     "discover_v020_plugins",
     "format_tool_requirement",
     "get_available_plugins",
+    "get_plugin_search_paths",
     "migrate_enabled_plugin_ids",
     "reload_plugin_modules",
 ]

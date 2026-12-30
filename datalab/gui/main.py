@@ -19,6 +19,8 @@ DataLab project.
 from __future__ import annotations
 
 import functools
+import importlib
+import importlib.util
 import logging
 import os
 import os.path as osp
@@ -56,7 +58,9 @@ from datalab.config import (
     APP_NAME,
     Conf,
     _,
+    get_user_plugin_paths,
     save_runtime_option,
+    set_user_plugin_paths,
 )
 from datalab.control.baseproxy import AbstractDLControl
 from datalab.control.remote import RemoteServer
@@ -77,12 +81,13 @@ from datalab.gui.h5io import (
 from datalab.gui.panel import base, history, image, macro, signal
 from datalab.gui.plugins.applications import ApplicationsPanel, get_plugin_icon
 from datalab.gui.plugins.config import PluginConfigDialog
+from datalab.gui.plugins.creation import PluginCreationWizard
 from datalab.gui.plugins.instrument import (
     InstrumentWindow,
     SerialWorker,
     wait_instruments_closed,
 )
-from datalab.gui.processor.base import FeatureNotFoundError
+from datalab.gui.processor.base import FeatureNotFoundError, WorkerState
 from datalab.gui.processor.preview import PreviewExecutorCache
 from datalab.gui.settings import AI_OPTION_NAMES, edit_settings
 from datalab.gui.welcome import WelcomePanel
@@ -94,9 +99,12 @@ from datalab.objectmodel import (
     resolve_title_references,
 )
 from datalab.plugins import (
+    PluginBase,
+    PluginCapability,
     PluginRegistry,
     discover_plugins,
     discover_v020_plugins,
+    get_plugin_search_paths,
     migrate_enabled_plugin_ids,
 )
 from datalab.plugins.tools import tool_accepts_selection
@@ -104,6 +112,7 @@ from datalab.provenance import ProvenanceService
 from datalab.utils import qthelpers as qth
 from datalab.utils.qthelpers import (
     configure_menu_about_to_show,
+    open_local_path,
     qt_handle_error_message,
 )
 from datalab.webapi import (
@@ -118,6 +127,7 @@ from datalab.widgets.expandabletext import refresh_subdued_colors
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator
+    from pathlib import Path
     from typing import Any, Literal
 
     from datalab.gui.historysession_ops import SessionBehavior
@@ -125,7 +135,6 @@ if TYPE_CHECKING:
     from datalab.gui.panel.image import ImagePanel
     from datalab.gui.panel.macro import MacroPanel
     from datalab.gui.panel.signal import SignalPanel
-    from datalab.plugins import PluginBase
     from datalab.plugins.tools import PluginTool
 
 
@@ -221,6 +230,7 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
         self.quit_action: QW.QAction | None = None
         self.autorefresh_action: QW.QAction | None = None
         self.applications_action: QW.QAction | None = None
+        self.new_plugin_action: QW.QAction | None = None
         self.reload_plugins_action: QW.QAction | None = None
         self.configure_plugins_action: QW.QAction | None = None
 
@@ -1181,15 +1191,20 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
                     with sgmx_qth.try_or_log_error(
                         f"Create actions for {plugin.info.name}"
                     ):
-                        with ExitStack() as rollback_stack:
-                            rollback_stack.callback(plugin.remove_owned_features)
-                            plugin.register_computations()
-                            plugin.create_actions()
-                            rollback_stack.pop_all()
+                        self.__create_plugin_actions(plugin)
                     with sgmx_qth.try_or_log_error(
                         f"Create tool actions for {plugin.info.name}"
                     ):
                         self.__create_plugin_tool_actions(plugin)
+
+    @staticmethod
+    def __create_plugin_actions(plugin: PluginBase) -> None:
+        """Register one plugin's computations and actions."""
+        with ExitStack() as rollback_stack:
+            rollback_stack.callback(plugin.remove_owned_features)
+            plugin.register_computations()
+            plugin.create_actions()
+            rollback_stack.pop_all()
 
     def __create_plugin_tool_actions(self, plugin: PluginBase) -> None:
         """Add the plugin's tools to its submenu of the *Plugins* menu
@@ -1325,6 +1340,153 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
         """Open plugin configuration dialog"""
         dialog = PluginConfigDialog(self)
         dialog.exec()
+
+    def __create_plugin(self) -> None:
+        """Create a single-file plugin."""
+        dialog = PluginCreationWizard(self)
+        if not dialog.exec():
+            return
+
+        assert dialog.created_path is not None
+        assert dialog.created_project is not None
+        path = dialog.created_path
+        project = dialog.created_project
+        plugin_directory = osp.normcase(osp.realpath(path.parent))
+        configured_paths = {
+            osp.normcase(osp.realpath(folder)) for folder in get_plugin_search_paths()
+        }
+        path_added = plugin_directory not in configured_paths
+        config_error = ""
+        try:
+            if path_added:
+                set_user_plugin_paths([*get_user_plugin_paths(), str(path.parent)])
+            enabled_plugins = Conf.plugins_enabled_list.get(None)
+            if enabled_plugins is not None and project.plugin_id not in enabled_plugins:
+                Conf.plugins_enabled_list.set([*enabled_plugins, project.plugin_id])
+        except (OSError, ValueError) as exc:
+            config_error = str(exc)
+
+        plugin_loaded = False
+        load_error = ""
+        if dialog.destination_page.load_now.isChecked() and not config_error:
+            try:
+                self.__load_created_plugin(path, project.class_name, project.plugin_id)
+                plugin_loaded = True
+            except Exception as exc:  # pylint: disable=broad-except
+                load_error = str(exc)
+                if self.console is not None:
+                    self.console.write_error(traceback.format_exc())
+                logging.getLogger(__name__).exception(
+                    "Could not load newly created plugin %s", path
+                )
+                Conf.traceback_log_available.set(True)
+
+        if dialog.destination_page.open_file.isChecked():
+            open_local_path(str(path))
+
+        message = _("Plugin created at %s.") % path
+        if path_added and not config_error:
+            message += "\n\n" + _(
+                "The plugin directory was added to the configured search paths."
+            )
+        if config_error:
+            message += (
+                "\n\n"
+                + _("Could not update the plugin configuration: %s") % config_error
+            )
+        elif dialog.destination_page.load_now.isChecked():
+            message += "\n\n" + (
+                _("The plugin was loaded.")
+                if plugin_loaded
+                else _("The plugin could not be loaded. Check the console for details.")
+            )
+            if load_error:
+                message += "\n" + _("Reason: %s") % load_error
+        QW.QMessageBox.information(self, _("New plugin"), message)
+
+    def __load_created_plugin(
+        self, path: Path, class_name: str, plugin_id: str
+    ) -> None:
+        """Load a new single-file plugin without touching existing plugins."""
+        folder = osp.realpath(path.parent)
+        path_present = any(
+            osp.normcase(osp.realpath(p)) == osp.normcase(folder) for p in sys.path
+        )
+        if not path_present:
+            for panel in (self.signalpanel, self.imagepanel):
+                worker = panel.processor.worker
+                if (
+                    worker is not None
+                    and worker.state_machine.current_state != WorkerState.IDLE
+                ):
+                    raise RuntimeError(
+                        _(
+                            "Cannot load a plugin from a new directory while a "
+                            "computation is running."
+                        )
+                    )
+        module_name = path.stem
+        if module_name in sys.modules:
+            raise ValueError(
+                _("A Python module named %s already exists.") % module_name
+            )
+        classes = PluginRegistry.get_plugin_classes()
+        previous_classes = list(classes)
+        with ExitStack() as rollback:
+            if not path_present:
+                sys.path.append(folder)
+                rollback.callback(sys.path.remove, folder)
+            importlib.invalidate_caches()
+            rollback.callback(classes.__setitem__, slice(None), previous_classes)
+            rollback.callback(sys.modules.pop, module_name, None)
+            resolved = importlib.util.find_spec(module_name)
+            if (
+                resolved is None
+                or resolved.origin is None
+                or not osp.samefile(path, resolved.origin)
+            ):
+                raise ValueError(f"Plugin module does not resolve to {path}")
+            spec = importlib.util.spec_from_file_location(module_name, path)
+            if spec is None or spec.loader is None:
+                raise ImportError(f"Cannot load plugin from {path}")
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[module_name] = module
+            spec.loader.exec_module(module)
+            plugin_class = getattr(module, class_name)
+            if (
+                not isinstance(plugin_class, type)
+                or not issubclass(plugin_class, PluginBase)
+                or plugin_class.get_plugin_id() != plugin_id
+                or plugin_class.__module__ != module_name
+                or classes[len(previous_classes) :] != [plugin_class]
+            ):
+                raise ValueError(f"Invalid generated plugin class: {class_name}")
+            plugin_class.__plugin_filepath__ = osp.abspath(path)
+            plugin_class.__plugin_discovery_sources__ = (
+                f"module convention {module_name!r}",
+            )
+            plugin = plugin_class()
+            plugin.register(self)
+            rollback.callback(plugin.unregister)
+            with self.signalpanel.acthandler.rollback_actions_on_error():
+                with self.imagepanel.acthandler.rollback_actions_on_error():
+                    with self.signalpanel.acthandler.new_category(
+                        ActionCategory.PLUGINS
+                    ):
+                        with self.imagepanel.acthandler.new_category(
+                            ActionCategory.PLUGINS
+                        ):
+                            self.__create_plugin_actions(plugin)
+                            self.__create_plugin_tool_actions(plugin)
+                    if not path_present:
+                        self.__restart_processor_pool()
+                    if PluginCapability.APPLICATION in plugin.info.capabilities:
+                        self.welcomepanel.refresh_application_tiles()
+                        self.applicationspanel.refresh()
+                    self.__update_actions(update_other_data_panel=True)
+                    self.__update_plugins_availability()
+                    self.plugins_last_load_at = datetime.now().astimezone()
+            rollback.pop_all()
 
     def show_plugin_catalog(self) -> None:
         """Open the plugin configuration dialog on its Catalog tab"""
@@ -1497,6 +1659,9 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
         """Update plugin-related UI according to third-party plugin setting."""
         plugins_enabled = Conf.plugins_enabled.get()
 
+        if self.new_plugin_action is not None:
+            self.new_plugin_action.setEnabled(plugins_enabled)
+
         if self.reload_plugins_action is not None:
             self.reload_plugins_action.setEnabled(plugins_enabled)
 
@@ -1584,6 +1749,13 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
             tip=_("Browse application plugins, recipes and examples"),
             # The lambda drops the "checked" argument, which is not a plugin ID
             triggered=lambda: self.show_applications(),  # pylint: disable=unnecessary-lambda
+        )
+        self.new_plugin_action = create_action(
+            self,
+            _("New plugin..."),
+            icon=get_icon("libre-gui-add.svg"),
+            tip=_("Create a single-file plugin"),
+            triggered=self.__create_plugin,
         )
         self.reload_plugins_action = create_action(
             self,
@@ -2160,6 +2332,7 @@ class DLMainWindow(  # pylint: disable=too-many-instance-attributes,too-many-pub
         if menu is self.plugins_menu:
             actions = list(actions) + [
                 None,
+                self.new_plugin_action,
                 self.configure_plugins_action,
                 self.reload_plugins_action,
             ]

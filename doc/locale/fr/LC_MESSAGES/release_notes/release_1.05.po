@@ -32,6 +32,9 @@ msgstr "NiBabel ≥ 5.3 est une dépendance optionnelle, installée avec la nouv
 msgid "✨ New Features"
 msgstr "✨ Nouvelles fonctionnalités"
 
+msgid "**Plugin creation**: **Plugins > New plugin...** creates a single-file plugin, loads it without restarting or reloading other plugins, and opens its file. Loading and opening the file can be disabled in the assistant. Each action can now use its own parameter set, and several actions can share one."
+msgstr "**Création de plugins** : **Plugins > Nouveau plugin...** crée un plugin en fichier unique, le charge sans redémarrer ni recharger les autres plugins et ouvre son fichier. Le chargement et l'ouverture du fichier peuvent être désactivés dans l'assistant. Chaque action peut désormais utiliser son propre jeu de paramètres, que plusieurs actions peuvent partager."
+
 msgid "**Image contrast**: the contrast panel can now create an image from the histogram bounds without re-entering them in a processing dialog. The bounds apply to every selected real-valued image; source pixels stay unchanged and the bounds remain editable on each result (part of [Issue #370](https://github.com/DataLab-Platform/DataLab/issues/370))."
 msgstr "**Contraste des images** : le panneau de contraste permet de créer une image à partir des bornes de l'histogramme sans les ressaisir dans une boîte de dialogue de traitement. Les bornes s'appliquent à chaque image à valeurs réelles sélectionnée ; les pixels sources restent inchangés et les bornes restent modifiables sur chaque résultat (contribue à [l'issue #370](https://github.com/DataLab-Platform/DataLab/issues/370))."
 

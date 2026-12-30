@@ -11,10 +11,17 @@ import os.path as osp
 import pkgutil
 import subprocess
 import sys
+from contextlib import nullcontext
 from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
 import yaml
+from sigima.io.base import IOAction
+from sigima.io.image import ImageIORegistry
+from sigima.io.signal import SignalIORegistry
+from sigima.objects import create_image, create_signal
 
 from datalab import __version__
 from datalab.config import Conf
@@ -24,12 +31,17 @@ from datalab.plugins import (
     PluginRegistry,
     discover_plugins,
     generator,
+    get_plugin_search_paths,
 )
 from datalab.plugins import base as plugin_base
 from datalab.plugins.generator import (
     PluginProject,
+    SingleFileAction,
+    SingleFileOptions,
     _default_plugin_id,
     create_single_file_plugin,
+    default_single_file_module_name,
+    default_single_file_plugin_id,
     get_default_plugin_folder,
     is_default_plugin_folder,
     main,
@@ -62,8 +74,7 @@ def _discover_from_folder(
     monkeypatch.setattr(
         plugin_base.pkgutil,
         "iter_modules",
-        # pylint: disable-next=protected-access
-        lambda: iter_modules(plugin_base._get_plugin_search_paths()),
+        lambda: iter_modules(get_plugin_search_paths()),
     )
     monkeypatch.setattr(Conf.plugins_enabled, "get", lambda: True)
     previous_classes = list(PluginRegistry.get_plugin_classes())
@@ -798,6 +809,352 @@ def test_single_file_module_name_must_start_with_datalab(tmp_path: Path) -> None
 
     assert exc_info.value.code == 2
     assert not destination.exists()
+
+
+@pytest.mark.parametrize(
+    ("targets", "kinds", "parameters", "custom_dialog", "file_format"),
+    (
+        (("signal",), ("action",), False, False, False),
+        (("image",), ("processing",), False, True, True),
+        (("signal", "image"), ("analysis",), True, False, True),
+        (("signal",), ("action", "processing"), True, True, False),
+        (("image",), ("action", "analysis"), True, True, True),
+        (("signal", "image"), ("processing", "analysis"), False, False, False),
+        (("signal", "image"), ("action",), False, False, False),
+        (("signal", "image"), ("action", "processing", "analysis"), True, True, True),
+        (("signal", "image"), (), False, True, True),
+    ),
+)
+def test_custom_single_file_skeleton(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    targets: tuple[str, ...],
+    kinds: tuple[str, ...],
+    parameters: bool,
+    custom_dialog: bool,
+    file_format: bool,
+) -> None:
+    """Check representative options for every type and target."""
+    project = PluginProject(
+        destination=tmp_path / "plugin",
+        name="Custom Plugin",
+        package="datalab_custom_skeleton",
+        plugin_id="org.example.custom-skeleton",
+        description="A generated plugin",
+        capabilities=("application",),
+    )
+    options = SingleFileOptions(
+        targets=targets,
+        actions=tuple(
+            SingleFileAction(name=f"my_{kind}", label=f"My {kind}", kind=kind)
+            for kind in kinds
+        ),
+        author='Anne "A" O\'Brien',
+        version="2.1.0",
+        parameters=parameters,
+        custom_dialog=custom_dialog,
+        file_format=file_format,
+    )
+    path = create_single_file_plugin(project, options)
+    if targets == ("signal", "image") and kinds in (
+        ("action",),
+        ("action", "processing", "analysis"),
+        (),
+    ):
+        _check_single_file(path)
+    classes, failures = _discover_from_folder(
+        path.parent, tmp_path, monkeypatch, project.package
+    )
+    assert not failures
+    assert len(classes) == 1
+    plugin_class = classes[0]
+    assert plugin_class.get_plugin_id() == project.plugin_id
+    assert plugin_class.PLUGIN_INFO.version == "2.1.0"
+    assert (
+        plugin_class.create_actions.__globals__["PLUGIN_AUTHOR"] == 'Anne "A" O\'Brien'
+    )
+    if "processing" in kinds or "analysis" in kinds:
+        assert PluginCapability.PROCESSING in plugin_class.PLUGIN_INFO.capabilities
+    if file_format:
+        assert PluginCapability.IO in plugin_class.PLUGIN_INFO.capabilities
+        for registry in (SignalIORegistry, ImageIORegistry):
+            assert not any(
+                fmt.__class__.__module__ == project.package
+                for fmt in registry.get_formats()
+            )
+
+
+@pytest.mark.parametrize("parameter_mode", ["none", "legacy", "named"])
+def test_custom_single_file_action(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, parameter_mode: str
+) -> None:
+    """A generated action has a TODO implementation and opens its dialog."""
+    project = PluginProject(
+        destination=tmp_path / "plugins",
+        name="Custom Plugin",
+        package="datalab_custom_skeleton",
+        plugin_id="org.example.custom-skeleton",
+        description="A generated plugin",
+    )
+    options = SingleFileOptions(
+        targets=("signal",),
+        actions=(
+            SingleFileAction(
+                "run",
+                "Run",
+                parameter_set="ActionParameters" if parameter_mode == "named" else None,
+            ),
+        ),
+        parameters=parameter_mode == "legacy",
+        parameter_sets=(
+            ("ActionParameters", "OtherParameters") if parameter_mode == "named" else ()
+        ),
+        custom_dialog=True,
+    )
+    path = create_single_file_plugin(project, options)
+    classes, failures = _discover_from_folder(
+        path.parent, tmp_path, monkeypatch, project.package
+    )
+    assert not failures
+    plugin = classes[0]()
+    plugin.main = SimpleNamespace()
+    module_globals = plugin.create_actions.__globals__
+    if parameter_mode != "none":
+        name = "PluginParameters" if parameter_mode == "legacy" else "ActionParameters"
+        paramclass = module_globals[name]
+        monkeypatch.setattr(paramclass, "edit", lambda self, parent: False)
+        if parameter_mode == "named":
+            monkeypatch.setattr(
+                module_globals["OtherParameters"],
+                "edit",
+                lambda self, parent: pytest.fail("Wrong parameter set"),
+            )
+        plugin._action_run()
+        monkeypatch.setattr(paramclass, "edit", lambda self, parent: True)
+    with pytest.raises(NotImplementedError, match="Implement this action"):
+        plugin._action_run()
+    shown = []
+    monkeypatch.setitem(module_globals, "PluginDialog", lambda parent: parent)
+    monkeypatch.setitem(module_globals, "exec_dialog", shown.append)
+    plugin._open_custom_dialog()
+    assert shown == [plugin.main]
+
+
+@pytest.mark.parametrize("target", ["signal", "image"])
+def test_generated_file_formats(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, target: str
+) -> None:
+    """Generated format skeletons raise TODO errors and unregister cleanly."""
+    project = PluginProject(
+        destination=tmp_path / "plugins",
+        name="Formats",
+        package="datalab_generated_formats",
+        plugin_id="org.example.generated-formats",
+        description="Generated formats",
+    )
+    options = SingleFileOptions(targets=(target,), actions=(), file_format=True)
+    path = create_single_file_plugin(project, options)
+    classes, failures = _discover_from_folder(
+        path.parent, tmp_path, monkeypatch, project.package
+    )
+    assert not failures
+    plugin = classes[0]()
+    registry = SignalIORegistry if target == "signal" else ImageIORegistry
+    plugin.register_hooks()
+    try:
+        formats = [
+            fmt
+            for fmt in registry.get_formats()
+            if fmt.__class__.__module__ == project.package
+        ]
+        assert len(formats) == 1
+        filename = tmp_path / f"data.{project.package}_{target}"
+        obj = (
+            create_signal("Signal", np.array([3.0]), np.array([4.0]))
+            if target == "signal"
+            else create_image("Image", np.arange(6, dtype=np.uint16).reshape(2, 3))
+        )
+        assert registry.get_format(str(filename), IOAction.SAVE) is formats[0]
+        with pytest.raises(NotImplementedError, match="Implement"):
+            formats[0].read(str(filename))
+        with pytest.raises(NotImplementedError, match="Implement"):
+            formats[0].write(str(filename), obj)
+    finally:
+        plugin.unregister_hooks()
+    assert not any(
+        fmt.__class__.__module__ == project.package for fmt in registry.get_formats()
+    )
+
+
+def test_generated_format_on_separate_target(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A format on a different panel gets its own About action."""
+    project = PluginProject(
+        destination=tmp_path,
+        name="Separate Targets",
+        package="datalab_separate_targets",
+        plugin_id="org.example.separate-targets",
+        description="Separate targets",
+    )
+    options = SingleFileOptions(
+        targets=("signal", "image"),
+        actions=(SingleFileAction("run", "Run", targets=("signal",)),),
+        file_format=True,
+        file_format_targets=("image",),
+    )
+    path = create_single_file_plugin(project, options)
+    _check_single_file(path)
+    classes, failures = _discover_from_folder(
+        path.parent, tmp_path, monkeypatch, project.package
+    )
+    assert not failures
+    menus = {"signal": [], "image": []}
+
+    def handler(target):
+        return SimpleNamespace(
+            new_menu=lambda name: nullcontext(),
+            new_action=lambda label, **kwargs: menus[target].append(label),
+        )
+
+    plugin = classes[0]()
+    plugin.main = SimpleNamespace(
+        signalpanel=SimpleNamespace(acthandler=handler("signal")),
+        imagepanel=SimpleNamespace(acthandler=handler("image")),
+    )
+    plugin.create_actions()
+    assert menus == {"signal": ["Run"], "image": ["About"]}
+
+
+def test_custom_single_file_rejects_invalid_options() -> None:
+    """The generator refuses ambiguous or invalid skeleton options."""
+    for name, label, kind in (
+        ("not-valid", "Action", "action"),
+        ("class", "Action", "action"),
+        ("action", "", "action"),
+        ("action", "Action\nOther", "action"),
+        ("action", "Action", "unknown"),
+    ):
+        with pytest.raises(ValueError):
+            SingleFileAction(name=name, label=label, kind=kind)
+    for targets in ((), ("signal", "signal"), ("other",)):
+        with pytest.raises(ValueError):
+            SingleFileAction("run", "Run", targets=targets)
+    action = SingleFileAction("run", "Run")
+    for kwargs in (
+        {"targets": (), "actions": (action,)},
+        {"targets": ("signal", "signal"), "actions": (action,)},
+        {"targets": ("signal",), "actions": ()},
+        {"targets": ("signal",), "actions": (action, action)},
+        {"targets": ("signal",), "actions": (action,), "version": "bad version"},
+        {"targets": ("signal",), "actions": (action,), "author": "A\nB"},
+        {
+            "targets": ("signal",),
+            "actions": (SingleFileAction("run", "Run", targets=("image",)),),
+        },
+        {
+            "targets": ("signal",),
+            "actions": (action,),
+            "file_format": True,
+            "file_format_targets": ("image",),
+        },
+        {
+            "targets": ("signal",),
+            "actions": (SingleFileAction("run", "Run", parameter_set="Missing"),),
+            "parameter_sets": ("Parameters",),
+        },
+        {
+            "targets": ("signal",),
+            "actions": (action,),
+            "parameter_sets": ("Parameters", "Parameters"),
+        },
+        {
+            "targets": ("signal",),
+            "actions": (action,),
+            "parameter_sets": ("SignalObj",),
+        },
+    ):
+        with pytest.raises(ValueError):
+            SingleFileOptions(**kwargs)
+
+    project = PluginProject(
+        destination=Path("."),
+        name="Parameters",
+        package="datalab_parameters",
+        plugin_id="org.example.parameters",
+        description="Parameter sets",
+    )
+    options = SingleFileOptions(
+        targets=("signal",),
+        actions=(SingleFileAction("run", "Run", parameter_set="ParametersPlugin"),),
+        parameter_sets=("ParametersPlugin",),
+    )
+    with pytest.raises(ValueError, match="conflicts"):
+        render_single_file_plugin(project, options)
+
+
+def test_default_single_file_identifiers() -> None:
+    """Names are converted to importable modules and stable IDs."""
+    module = default_single_file_module_name("123 Filtres améliorés")
+    assert module == "datalab_123_filtres_ameliores"
+    assert default_single_file_plugin_id(module) == "org.example.123-filtres-ameliores"
+    for name in ("", "!!!", "Bad\nName"):
+        with pytest.raises(ValueError):
+            default_single_file_module_name(name)
+    for name in ("datalab_", "wrong_name", "datalab_a__b"):
+        with pytest.raises(ValueError):
+            default_single_file_plugin_id(name)
+
+
+@pytest.mark.parametrize("kind", ["processing", "analysis"])
+def test_custom_single_file_multiple_computations(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    """Multiple actions of either computation kind register independently."""
+    project = PluginProject(
+        destination=tmp_path / "plugins",
+        name="Multiple",
+        package="datalab_multiple",
+        plugin_id="org.example.multiple",
+        description="Several actions",
+    )
+    options = SingleFileOptions(
+        targets=("signal",),
+        actions=(
+            SingleFileAction("first", "First", kind),
+            SingleFileAction("second", "Second", kind),
+        ),
+    )
+    path = create_single_file_plugin(project, options)
+    classes, failures = _discover_from_folder(
+        path.parent, tmp_path, monkeypatch, project.package
+    )
+    assert not failures
+    features = []
+
+    def register(pattern: str):
+        return lambda function, title, **kwargs: features.append(
+            (pattern, function, title, kwargs["feature_id"])
+        )
+
+    processor = SimpleNamespace(
+        register_1_to_0=register("1_to_0"),
+        register_1_to_1=register("1_to_1"),
+    )
+    plugin = classes[0]()
+    plugin.main = SimpleNamespace(signalpanel=SimpleNamespace(processor=processor))
+    plugin.register_computations()
+    expected_pattern = "1_to_1" if kind == "processing" else "1_to_0"
+    assert [
+        (pattern, title, feature_id) for pattern, _, title, feature_id in features
+    ] == [
+        (expected_pattern, "First", "org.example.multiple:signal-first"),
+        (expected_pattern, "Second", "org.example.multiple:signal-second"),
+    ]
+    obj = create_signal("Signal", np.arange(3.0), np.arange(3.0))
+    for _, function, _, _ in features:
+        with pytest.raises(NotImplementedError, match=f"Implement this {kind}"):
+            function(obj)
 
 
 def test_single_file_plugin_keeps_quotes_and_accents_readable(tmp_path: Path) -> None:

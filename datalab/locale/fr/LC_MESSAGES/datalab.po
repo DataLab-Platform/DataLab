@@ -4884,6 +4884,42 @@ msgstr "Le compte GitHub doit être un utilisateur ou une organisation GitHub"
 msgid "Plugin name must contain letters or digits"
 msgstr "Le nom du plugin doit contenir des lettres ou des chiffres"
 
+msgid "Action name must be a lowercase Python identifier"
+msgstr "Le nom de l'action doit être un identifiant Python en minuscules"
+
+msgid "Action label must be a non-empty single line"
+msgstr "Le libellé de l'action doit être une ligne non vide"
+
+msgid "Action kind must be 'action', 'processing' or 'analysis'"
+msgstr "Le type d'action doit être 'action', 'processing' ou 'analysis'"
+
+msgid "Select at least one valid object kind"
+msgstr "Sélectionnez au moins un type d'objet valide"
+
+msgid "Selected targets must be included in plugin targets."
+msgstr "Les types sélectionnés doivent faire partie des types du plugin."
+
+msgid "Object kinds must be unique"
+msgstr "Les types d'objets doivent être uniques"
+
+msgid "At least one action is required"
+msgstr "Au moins une action est requise"
+
+msgid "Action names must be unique"
+msgstr "Les noms des actions doivent être uniques"
+
+msgid "Author must be a single line"
+msgstr "Le nom de l'auteur doit tenir sur une seule ligne"
+
+msgid "Plugin version must be a valid version"
+msgstr "La version du plugin doit être valide"
+
+msgid "Invalid single-file plugin module name"
+msgstr "Le nom du module du plugin en fichier unique n'est pas valide"
+
+msgid "Cannot derive a valid plugin ID from the module name"
+msgstr "Impossible de déduire un ID de plugin valide du nom du module"
+
 #, python-format
 msgid "The module name of a single-file plugin must start with '%s'"
 msgstr "Le nom du module d'un plugin en fichier unique doit commencer par '%s'"
@@ -6144,3 +6180,205 @@ msgstr "Démarré le : "
 
 msgid "Finished at: "
 msgstr "Terminé le : "
+
+msgid "New plugin"
+msgstr "Nouveau plugin"
+
+msgid "New plugin..."
+msgstr "Nouveau plugin..."
+
+msgid "Create a single-file plugin"
+msgstr "Créer un plugin en fichier unique"
+
+#, python-format
+msgid "Plugin created at %s."
+msgstr "Plugin créé dans %s."
+
+msgid "Load plugin now"
+msgstr "Charger le plugin maintenant"
+
+msgid "The plugin directory was added to the configured search paths."
+msgstr "Le répertoire du plugin a été ajouté aux chemins de recherche configurés."
+
+msgid "The plugin was loaded."
+msgstr "Le plugin a été chargé."
+
+msgid "The plugin could not be loaded. Check the console for details."
+msgstr "Le plugin n'a pas pu être chargé. Consultez la console pour plus de détails."
+
+#, python-format
+msgid "Reason: %s"
+msgstr "Raison : %s"
+
+msgid "Cannot load a plugin from a new directory while a computation is running."
+msgstr "Impossible de charger un plugin depuis un nouveau répertoire pendant qu'un calcul est en cours."
+
+#, python-format
+msgid "Could not update the plugin configuration: %s"
+msgstr "Impossible de mettre à jour la configuration des plugins : %s"
+
+msgid "Plugin identity"
+msgstr "Identité du plugin"
+
+msgid "This assistant creates a Python plugin skeleton. Complete the TODO sections in the generated file, then select Plugins > Reload plugins to try your changes."
+msgstr "Cet assistant crée un squelette de plugin Python. Complétez les sections TODO du fichier généré, puis sélectionnez Plugins > Recharger les plugins pour essayer vos modifications."
+
+msgid "Name:"
+msgstr "Nom :"
+
+msgid "Author:"
+msgstr "Auteur :"
+
+msgid "Plugin type"
+msgstr "Type de plugin"
+
+msgid "Choose at least one type. Processing, analysis and file formats can be combined. Choose an empty plugin for custom menu actions."
+msgstr "Choisissez au moins un type. Traitements, analyses et formats de fichiers peuvent être combinés. Choisissez un plugin vide pour des actions de menu personnalisées."
+
+msgid "Add menu commands whose behavior you implement."
+msgstr "Ajoutez des commandes de menu dont vous définirez le comportement."
+
+msgid "Transform each selected object into a new signal or image."
+msgstr "Transformez chaque objet sélectionné en un nouveau signal ou une nouvelle image."
+
+msgid "Compute tabular results for each selected signal or image."
+msgstr "Calculez des résultats sous forme de tableau pour chaque signal ou image sélectionné."
+
+msgid "Add support for reading and writing a custom file format."
+msgstr "Ajoutez la lecture et l'écriture d'un format de fichier personnalisé."
+
+msgid "Empty plugin (menu actions)"
+msgstr "Plugin vide (actions de menu)"
+
+msgid "File format"
+msgstr "Format de fichier"
+
+msgid "Plugin options"
+msgstr "Options du plugin"
+
+msgid "Applies to"
+msgstr "S'applique à"
+
+msgid "Actions"
+msgstr "Actions"
+
+msgid "Choose Signal, Image or both for each action, file format or custom dialog. Actions can use an optional parameter set."
+msgstr "Choisissez Signal, Image ou les deux pour chaque action, format de fichier ou boîte de dialogue personnalisée. Les actions peuvent utiliser un jeu de paramètres facultatif."
+
+msgid "Method"
+msgstr "Méthode"
+
+msgid "Label"
+msgstr "Libellé"
+
+msgid "Parameter set"
+msgstr "Jeu de paramètres"
+
+msgid "Add action"
+msgstr "Ajouter une action"
+
+msgid "Remove action"
+msgstr "Supprimer l'action"
+
+msgid "Parameter sets"
+msgstr "Jeux de paramètres"
+
+msgid "Add parameter set"
+msgstr "Ajouter un jeu de paramètres"
+
+msgid "Remove parameter set"
+msgstr "Supprimer le jeu de paramètres"
+
+msgid "A parameter set defines the input fields shown before an action runs. Add fields to its empty class in the generated file. Several actions can share a set; choose None to run without a parameter dialog. Renaming or deleting a set updates the action selectors."
+msgstr "Un jeu de paramètres définit les champs de saisie affichés avant l'exécution d'une action. Ajoutez ces champs dans sa classe vide du fichier généré. Plusieurs actions peuvent partager un jeu ; choisissez Aucun pour exécuter sans dialogue de paramètres. Renommer ou supprimer un jeu met à jour les sélecteurs des actions."
+
+msgid "Add a custom dialog"
+msgstr "Ajouter une boîte de dialogue personnalisée"
+
+msgid "Custom dialog"
+msgstr "Boîte de dialogue personnalisée"
+
+msgid "Adds a separate menu command opening an empty window to customize in Python, independent of the parameter sets."
+msgstr "Ajoute une commande de menu distincte qui ouvre une fenêtre vide à personnaliser en Python, indépendante des jeux de paramètres."
+
+msgid "Action"
+msgstr "Action"
+
+msgid "Complete the action details."
+msgstr "Renseignez les informations de l'action."
+
+msgid "Parameter set name must be a valid class name"
+msgstr "Le nom du jeu de paramètres doit être un nom de classe valide."
+
+msgid "Parameter set names must be valid class names"
+msgstr "Les noms des jeux de paramètres doivent être des noms de classe valides."
+
+msgid "Parameter set names must be unique"
+msgstr "Les noms des jeux de paramètres doivent être uniques."
+
+msgid "An action refers to an unknown parameter set"
+msgstr "Une action fait référence à un jeu de paramètres inconnu."
+
+msgid "A parameter set name conflicts with the generated plugin class"
+msgstr "Le nom d'un jeu de paramètres entre en conflit avec la classe du plugin généré."
+
+#, python-format
+msgid "Warning: no action left for these types: %s"
+msgstr "Attention : plus aucune action pour ces types : %s"
+
+#, python-format
+msgid "Warning: parameter sets not assigned to an action: %s"
+msgstr "Attention : jeux de paramètres non associés à une action : %s"
+
+msgid "Use either the legacy parameter option or named parameter sets"
+msgstr "Utilisez soit l'ancienne option de paramètres, soit des jeux de paramètres nommés."
+
+msgid "Destination and summary"
+msgstr "Destination et récapitulatif"
+
+msgid "Browse..."
+msgstr "Parcourir..."
+
+msgid "Directory:"
+msgstr "Répertoire :"
+
+msgid "File name:"
+msgstr "Nom du fichier :"
+
+msgid "Select a destination directory."
+msgstr "Sélectionnez un répertoire de destination."
+
+msgid "The destination is not a directory."
+msgstr "La destination n'est pas un répertoire."
+
+msgid "Enter a Python file name ending in .py."
+msgstr "Saisissez un nom de fichier Python se terminant par .py."
+
+msgid "A plugin with this name or identifier already exists."
+msgstr "Un plugin portant ce nom ou cet identifiant existe déjà."
+
+#, python-format
+msgid "A Python module named %(name)s already exists at %(path)s."
+msgstr "Un module Python nommé %(name)s existe déjà dans %(path)s."
+
+#, python-format
+msgid "A Python module named %s already exists."
+msgstr "Un module Python nommé %s existe déjà."
+
+#, python-format
+msgid ""
+"Plugin: %(name)s\n"
+"File: %(path)s\n"
+"Targets: %(targets)s\n"
+"Actions: %(actions)s\n"
+"File format: %(format)s\n"
+"Parameters: %(parameters)s\n"
+"Custom dialog: %(dialog)s"
+msgstr ""
+"Plugin : %(name)s\n"
+"Fichier : %(path)s\n"
+"Cibles : %(targets)s\n"
+"Actions : %(actions)s\n"
+"Format de fichier : %(format)s\n"
+"Paramètres : %(parameters)s\n"
+"Boîte de dialogue personnalisée : %(dialog)s"

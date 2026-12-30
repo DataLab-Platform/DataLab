@@ -422,6 +422,39 @@ class BaseActionHandler(metaclass=abc.ABCMeta):
                 self.__submenus.pop(key)
 
     @contextmanager
+    def rollback_actions_on_error(self) -> Generator[None, None, None]:
+        """Restore existing actions if creating plugin actions fails."""
+        feature_actions = {
+            category: list(actions)
+            for category, actions in self.feature_actions.items()
+        }
+        selection_actions = {
+            condition: list(actions) for condition, actions in self.__actions.items()
+        }
+        submenus = dict(self.__submenus)
+        submenu_actions = {key: menu.actions() for key, menu in submenus.items()}
+        panel_actions = set(self.panel.actions())
+        try:
+            yield
+        except BaseException:
+            for key, menu in self.__submenus.items():
+                if key not in submenus:
+                    menu.deleteLater()
+                else:
+                    for action in menu.actions():
+                        if action not in submenu_actions[key]:
+                            menu.removeAction(action)
+            for action in self.panel.actions():
+                if action not in panel_actions:
+                    self.panel.removeAction(action)
+                    action.deleteLater()
+            self.feature_actions.clear()
+            self.feature_actions.update(feature_actions)
+            self.__actions = selection_actions
+            self.__submenus = submenus
+            raise
+
+    @contextmanager
     def new_category(self, category: ActionCategory) -> Generator[None, None, None]:
         """Context manager for creating a new menu.
 

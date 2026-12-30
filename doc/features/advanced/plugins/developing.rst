@@ -123,6 +123,19 @@ Both managed formats work in local and online Desktop catalogs. The historical s
 
 A directly loaded source file remains in its development directory. A file installed through DataLab is copied to its managed user storage. A plugin is not a macro: a plugin registers persistent application features, whereas a macro is a script run to automate a task. Supporting the historical single-file form does not mean that obsolete APIs from DataLab v0.20 are automatically supported.
 
+Creating a plugin from DataLab
+------------------------------
+
+Select **Plugins > New plugin...** to create a single-file skeleton. Choose its identity, action types, parameter sets, optional dialog, and destination. Select signal and/or image separately for each action, file format and custom dialog in the table. Explanations in the assistant describe each type and option. Processing creates a new object for each selected signal or image; analysis produces tabular results. Each action row defines a command in the selected panels' **Plugins** menu.
+
+Parameter sets are optional: choose **None** for an action to run without a parameter dialog. To request input before an action runs, add a parameter set and select it for that action; several actions may share a set. The generated classes are empty: add their fields in the plugin file. Renaming or deleting a set updates the action selectors. The optional custom dialog is a separate empty window to customize in Python, independent of the parameter sets.
+
+Complete the TODO sections in the generated file, then select **Plugins > Reload plugins** to try your changes. The assistant refuses existing files, names or identifiers of known plugins, and module names that would conflict with an existing Python module or a module in a plugin directory. It adds a new directory to the plugin search paths and enables the plugin when an explicit enabled list is configured.
+
+By default, the assistant loads only the new plugin, leaving existing plugins and their windows open. It also opens the generated file with the application associated with Python files on your system, like the **Open file** button of the plugin configuration dialog. Either action may be unchecked. When the file is in a new plugin directory, immediate loading is unavailable while a computation is running; reload the plugins after it finishes or restart DataLab. The assistant is unavailable when third-party plugins are disabled.
+
+The generated file can be edited directly. For a layered installable project instead, use ``datalab-plugin create --project`` as described below.
+
 .. _plugin_generator:
 
 Creating a plugin with ``datalab-plugin create``
@@ -146,6 +159,49 @@ Options adapt the generated file:
 An existing file is never overwritten. To share the plugin, send its file: other users install it with **Plugins > Configure plugins... > From file** (see :ref:`plugin_install_from_file`).
 
 Both the raw single-file plugin and a wheel can be published in a Desktop catalog (see :ref:`plugin_module_catalog`). To develop a larger plugin with packaging and tests already configured, create a layered project with ``--project`` instead (see :ref:`plugin_project`).
+
+Python code may also customize the single-file skeleton through the generator API:
+
+.. code-block:: python
+
+  from datalab.plugins.generator import (
+      PluginProject,
+      SingleFileAction,
+      SingleFileOptions,
+      create_single_file_plugin,
+      default_single_file_module_name,
+      default_single_file_plugin_id,
+      get_default_plugin_folder,
+  )
+
+  name = "My plugin"
+  module = default_single_file_module_name(name)
+  project = PluginProject(
+      destination=get_default_plugin_folder(),
+      name=name,
+      package=module,
+      plugin_id=default_single_file_plugin_id(module),
+      description="My processing and analysis",
+  )
+  options = SingleFileOptions(
+      targets=("signal", "image"),
+      actions=(
+          SingleFileAction("process", "Process", "processing"),
+          SingleFileAction(
+              "analyze", "Analyze", "analysis", parameter_set="AnalysisParameters"
+          ),
+      ),
+      parameter_sets=("AnalysisParameters",),
+      author="Plugin author",
+      version="0.1.0",
+      custom_dialog=True,
+      file_format=True,
+  )
+  path = create_single_file_plugin(project, options)
+
+The assistant generates a skeleton, not a sample implementation: action, processing and analysis callbacks contain TODOs and raise ``NotImplementedError`` until you implement them. Each named parameter set becomes an empty ``DataSet`` class; add its fields in the generated Python file. Associate it with an action through ``SingleFileAction.parameter_set``. The ``parameters=True`` option remains as a compatibility shorthand that assigns one ``PluginParameters`` class to every action. ``SingleFileAction.targets``, ``SingleFileOptions.file_format_targets`` and ``SingleFileOptions.custom_dialog_targets`` optionally select targets independently; otherwise they inherit ``SingleFileOptions.targets``. The optional dialog is a blank dialog to customize and is independent of parameter sets. This API writes the file without changing the configured plugin directories or reloading plugins.
+
+With ``file_format=True``, the plugin registers signal and/or image format skeletons while it is enabled. Their read and write methods contain TODOs and raise ``NotImplementedError``; implement them and change the generated extensions to match your format. No example file encoding is provided. Use ``actions=()`` for a format-only plugin.
 
 .. _plugin_project:
 

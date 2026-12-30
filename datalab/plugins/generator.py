@@ -20,6 +20,9 @@ import sys
 import unicodedata
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Literal
+
+from packaging.version import InvalidVersion, Version
 
 from datalab import __version__
 from datalab.config import _, get_config_path
@@ -32,6 +35,26 @@ from datalab.plugins.catalogtool import (
 _PACKAGE_PATTERN = re.compile(r"^[a-z][a-z0-9_]*$")
 _PLUGIN_ID_PATTERN = re.compile(r"^[a-z0-9]+(?:[.-][a-z0-9]+)+$")
 _GITHUB_ACCOUNT_PATTERN = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$")
+_PARAMETER_SET_RESERVED_NAMES = {
+    "ExitStack",
+    "FormatInfo",
+    "ImageIORegistry",
+    "ImageObj",
+    "PLUGIN_AUTHOR",
+    "PLUGIN_DESCRIPTION",
+    "PLUGIN_ID",
+    "PLUGIN_NAME",
+    "PluginBase",
+    "PluginCapability",
+    "PluginDialog",
+    "PluginInfo",
+    "QW",
+    "SignalFormatBase",
+    "SignalIORegistry",
+    "SignalObj",
+    "SingleImageFormatBase",
+    "TableResult",
+}
 _CAPABILITIES = ("application", "processing", "io", "visualization")
 #: GitHub organization whose plugins use the reserved ``org.datalab.`` IDs
 OFFICIAL_GITHUB_ACCOUNT = "DataLab-Platform"
@@ -136,6 +159,114 @@ class PluginProject:
         if not class_name.endswith("Plugin"):
             class_name += "Plugin"
         return class_name
+
+
+@dataclasses.dataclass(frozen=True)
+class SingleFileAction:
+    """Action to generate for each selected object kind.
+
+    ``name`` is a Python identifier; ``label`` is the text displayed in the menu.
+    ``parameter_set`` optionally names the DataSet class used by this action.
+    ``targets`` overrides the shared targets when provided.
+    """
+
+    name: str
+    label: str
+    kind: Literal["action", "processing", "analysis"] = "action"
+    parameter_set: str | None = None
+    targets: tuple[Literal["signal", "image"], ...] | None = None
+
+    def __post_init__(self) -> None:
+        if not _PACKAGE_PATTERN.fullmatch(self.name) or keyword.iskeyword(self.name):
+            raise ValueError(_("Action name must be a lowercase Python identifier"))
+        if not self.label.strip() or any(char in self.label for char in "\r\n"):
+            raise ValueError(_("Action label must be a non-empty single line"))
+        if self.kind not in ("action", "processing", "analysis"):
+            raise ValueError(
+                _("Action kind must be 'action', 'processing' or 'analysis'")
+            )
+        if self.targets is not None:
+            _validate_single_file_targets(self.targets)
+        if self.parameter_set is not None and (
+            not self.parameter_set.isidentifier()
+            or keyword.iskeyword(self.parameter_set)
+            or not self.parameter_set[0].isupper()
+            or self.parameter_set in _PARAMETER_SET_RESERVED_NAMES
+        ):
+            raise ValueError(_("Parameter set name must be a valid class name"))
+
+
+@dataclasses.dataclass(frozen=True)
+class SingleFileOptions:
+    """Additional single-file skeleton options, independent of the CLI defaults.
+
+    Actions, formats and dialogs use ``targets`` unless they specify their own.
+    ``parameters`` is a legacy shorthand that applies ``PluginParameters`` to all
+    actions. A custom dialog is exposed as a separate menu action. A file-format
+    plugin may have no actions; its sample formats are enabled with the plugin.
+    """
+
+    targets: tuple[Literal["signal", "image"], ...]
+    actions: tuple[SingleFileAction, ...]
+    author: str = ""
+    version: str = "0.1.0"
+    parameters: bool = False
+    custom_dialog: bool = False
+    file_format: bool = False
+    parameter_sets: tuple[str, ...] = ()
+    file_format_targets: tuple[Literal["signal", "image"], ...] | None = None
+    custom_dialog_targets: tuple[Literal["signal", "image"], ...] | None = None
+
+    def __post_init__(self) -> None:
+        _validate_single_file_targets(self.targets)
+        for targets in (
+            *(action.targets for action in self.actions),
+            self.file_format_targets,
+            self.custom_dialog_targets,
+        ):
+            if targets is not None:
+                _validate_single_file_targets(targets)
+                if not set(targets).issubset(self.targets):
+                    raise ValueError(
+                        _("Selected targets must be included in plugin targets.")
+                    )
+        if not self.actions and not self.file_format:
+            raise ValueError(_("At least one action is required"))
+        if len({action.name for action in self.actions}) != len(self.actions):
+            raise ValueError(_("Action names must be unique"))
+        if self.parameters and self.parameter_sets:
+            raise ValueError(
+                _("Use either the legacy parameter option or named parameter sets")
+            )
+        if any(
+            not name.isidentifier()
+            or keyword.iskeyword(name)
+            or not name[0].isupper()
+            or name in _PARAMETER_SET_RESERVED_NAMES
+            for name in self.parameter_sets
+        ):
+            raise ValueError(_("Parameter set names must be valid class names"))
+        if len(set(self.parameter_sets)) != len(self.parameter_sets):
+            raise ValueError(_("Parameter set names must be unique"))
+        if any(
+            action.parameter_set is not None
+            and action.parameter_set not in self.parameter_sets
+            for action in self.actions
+        ):
+            raise ValueError(_("An action refers to an unknown parameter set"))
+        if any(char in self.author for char in "\r\n"):
+            raise ValueError(_("Author must be a single line"))
+        try:
+            Version(self.version)
+        except InvalidVersion as exc:
+            raise ValueError(_("Plugin version must be a valid version")) from exc
+
+
+def _validate_single_file_targets(targets: tuple[str, ...]) -> None:
+    if not targets or any(kind not in ("signal", "image") for kind in targets):
+        raise ValueError(_("Select at least one valid object kind"))
+    if len(set(targets)) != len(targets):
+        raise ValueError(_("Object kinds must be unique"))
 
 
 def _strip_accents(text: str) -> str:
@@ -393,16 +524,344 @@ def _render_sample_action(project: PluginProject) -> str:
 '''
 
 
-def render_single_file_plugin(project: PluginProject) -> str:
+def _single_file_feature_id(
+    project: PluginProject, target: str, action: SingleFileAction
+) -> str:
+    """Return a distinct owned feature ID for a generated action and panel."""
+    return f"{project.plugin_id}:{target}-{action.name.replace('_', '-')}"
+
+
+def _render_file_formats(project: PluginProject, options: SingleFileOptions) -> str:
+    """Render format skeletons, created only when the plugin is enabled."""
+    definitions = []
+    targets = options.file_format_targets or options.targets
+    if "signal" in targets:
+        extension = _python_string(f"*.{project.package}_signal")
+        definitions.append(f'''def _create_signal_format():
+    """Create and register the plugin's signal format."""
+
+    class PluginSignalFormat(SignalFormatBase):
+        """Implement this signal file format."""
+
+        FORMAT_INFO = FormatInfo(
+            name=f"{{PLUGIN_NAME}} signal",
+            extensions={extension},
+            readable=True,
+            writeable=True,
+        )
+
+        def read(self, filename, worker=None):
+            """Read signal object(s) from a file."""
+            # TODO: Parse the file and create SignalObj instance(s).
+            raise NotImplementedError("Implement signal file reading.")
+
+        def write(self, filename: str, obj: SignalObj) -> None:
+            """Write a signal object to a file."""
+            # TODO: Serialize the signal using this format.
+            raise NotImplementedError("Implement signal file writing.")
+
+    return PluginSignalFormat''')
+    if "image" in targets:
+        extension = _python_string(f"*.{project.package}_image")
+        definitions.append(f'''def _create_image_format():
+    """Create and register the plugin's image format."""
+
+    class PluginImageFormat(SingleImageFormatBase):
+        """Implement this image file format."""
+
+        FORMAT_INFO = FormatInfo(
+            name=f"{{PLUGIN_NAME}} image",
+            extensions={extension},
+            readable=True,
+            writeable=True,
+        )
+
+        @staticmethod
+        def read_data(filename: str) -> np.ndarray:
+            """Read image data from a file."""
+            # TODO: Parse the file and return a two-dimensional array.
+            raise NotImplementedError("Implement image file reading.")
+
+        @staticmethod
+        def write_data(filename: str, data: np.ndarray) -> None:
+            """Write image data to a file."""
+            # TODO: Serialize the image using this format.
+            raise NotImplementedError("Implement image file writing.")
+
+    return PluginImageFormat''')
+    return "\n\n\n".join(definitions)
+
+
+def _render_custom_single_file(
+    project: PluginProject, options: SingleFileOptions
+) -> tuple[str, str, str]:
+    """Render composable imports, definitions and plugin methods."""
+    kinds = {action.kind for action in options.actions}
+    format_targets = (
+        options.file_format_targets or options.targets if options.file_format else ()
+    )
+    dialog_targets = (
+        options.custom_dialog_targets or options.targets
+        if options.custom_dialog
+        else ()
+    )
+    computations = [
+        (target, action)
+        for target in options.targets
+        for action in options.actions
+        if target in (action.targets or options.targets) and action.kind != "action"
+    ]
+    parameter_sets = options.parameter_sets or (
+        ("PluginParameters",) if options.parameters else ()
+    )
+
+    def action_parameter_set(action: SingleFileAction) -> str | None:
+        if options.parameters:
+            return "PluginParameters"
+        return action.parameter_set
+
+    format_info_targets = {
+        target
+        for target in format_targets
+        if target not in dialog_targets
+        and not any(
+            target in (action.targets or options.targets) for action in options.actions
+        )
+    }
+    imports = []
+    if options.file_format:
+        imports.append("from contextlib import ExitStack\n")
+    if parameter_sets:
+        imports.append("import guidata.dataset as gds")
+    if "image" in format_targets:
+        imports.append("import numpy as np")
+    if format_info_targets:
+        imports.append("from datalab.config import _")
+    imports.append(_PLUGIN_IMPORT.rstrip())
+    if options.custom_dialog:
+        imports.append("from guidata.qthelpers import exec_dialog")
+        imports.append("from qtpy import QtWidgets as QW")
+    if options.file_format:
+        imports.append("from sigima.io.base import FormatInfo")
+        if "image" in format_targets:
+            imports.append(
+                "from sigima.io.image.base import "
+                "ImageIORegistry, SingleImageFormatBase"
+            )
+        if "signal" in format_targets:
+            imports.append(
+                "from sigima.io.signal.base import SignalFormatBase, SignalIORegistry"
+            )
+    object_types = set()
+    object_types.update(
+        "SignalObj" if target == "signal" else "ImageObj"
+        for target, _action in computations
+    )
+    if "signal" in format_targets:
+        object_types.add("SignalObj")
+    if object_types:
+        imports.append(f"from sigima.objects import {', '.join(sorted(object_types))}")
+    if "analysis" in kinds:
+        imports.append("from sigima.objects.scalar import TableResult")
+    if kinds & {"processing", "analysis"}:
+        imports.append("from sigima.proc.decorator import computation_function")
+
+    definitions = []
+    if options.author:
+        definitions.append(
+            _render_python_string_assignment(
+                "PLUGIN_AUTHOR", options.author, _python_string
+            )
+        )
+    for parameter_set in parameter_sets:
+        definitions.append(f'''class {parameter_set}(gds.DataSet):
+    """Add parameter fields required by this plugin."""
+
+    # TODO: Add parameter fields.
+    pass''')
+    if options.custom_dialog:
+        definitions.append('''class PluginDialog(QW.QDialog):
+    """Dialog skeleton to customize."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        layout = QW.QVBoxLayout(self)
+        # TODO: Add dialog widgets and connect them to the plugin action.
+        buttons = QW.QDialogButtonBox(
+            QW.QDialogButtonBox.Ok | QW.QDialogButtonBox.Cancel
+        )
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)''')
+    if options.file_format:
+        definitions.append(_render_file_formats(project, options))
+
+    for target in options.targets:
+        objtype = "SignalObj" if target == "signal" else "ImageObj"
+        for action in options.actions:
+            if action.kind == "action" or target not in (
+                action.targets or options.targets
+            ):
+                continue
+            name = f"compute_{target}_{action.name}"
+            parameter_set = action_parameter_set(action)
+            params = f", param: {parameter_set}" if parameter_set else ""
+            if action.kind == "processing":
+                body = f'''@computation_function()
+def {name}(src: {objtype}{params}) -> {objtype}:
+    """TODO: Implement this processing."""
+    raise NotImplementedError("Implement this processing.")'''
+            else:
+                body = f'''@computation_function()
+def {name}(src: {objtype}{params}) -> TableResult:
+    """TODO: Implement this analysis."""
+    raise NotImplementedError("Implement this analysis.")'''
+            definitions.append(body)
+
+    methods = []
+    if options.file_format:
+        body = '''
+    def register_hooks(self) -> None:
+        """Register formats only while this plugin is enabled."""
+        with ExitStack() as stack:
+            formats = []
+'''
+        for target in format_targets:
+            registry = "SignalIORegistry" if target == "signal" else "ImageIORegistry"
+            body += f"""            format_class = _create_{target}_format()
+            stack.callback({registry}.unregister_format, format_class)
+            formats.append(({registry}, format_class))
+"""
+        body += '''            self._formats = formats
+            stack.pop_all()
+
+    def unregister_hooks(self) -> None:
+        """Remove the formats owned by this plugin."""
+        for registry, format_class in reversed(self._formats):
+            registry.unregister_format(format_class)
+'''
+        methods.append(body)
+    if format_info_targets:
+        body = '''
+    def _show_format_info(self) -> None:
+        """Show the plugin description."""
+'''
+        parameter_set = "PluginParameters" if options.parameters else None
+        if parameter_set:
+            body += f"""        param = {parameter_set}()
+        if not param.edit(parent=self.main):
+            return
+"""
+        body += """        self.show_info(PLUGIN_DESCRIPTION or PLUGIN_NAME)
+"""
+        methods.append(body)
+    for action in options.actions:
+        if action.kind != "action":
+            continue
+        body = f'''
+    def _action_{action.name}(self) -> None:
+        """TODO: Implement this action."""
+'''
+        parameter_set = action_parameter_set(action)
+        if parameter_set:
+            body += f"""        param = {parameter_set}()
+        if not param.edit(parent=self.main):
+            return
+"""
+        body += """        raise NotImplementedError("Implement this action.")
+"""
+        methods.append(body)
+    if options.custom_dialog:
+        methods.append('''
+    def _open_custom_dialog(self) -> None:
+        """Open the dialog to customize."""
+        exec_dialog(PluginDialog(self.main))
+''')
+    if computations:
+        body = '''
+    def register_computations(self) -> None:
+        """Register this plugin's computations."""
+'''
+        for target, action in computations:
+            pattern = "1_to_1" if action.kind == "processing" else "1_to_0"
+            feature_id = _python_string(
+                _single_file_feature_id(project, target, action)
+            )
+            body += f"""        self.{target}panel.processor.register_{pattern}(
+            compute_{target}_{action.name},
+            {_python_string(action.label)},
+"""
+            parameter_set = action_parameter_set(action)
+            if parameter_set:
+                body += f"            paramclass={parameter_set},\n"
+            body += f"""            feature_id={feature_id},
+            owner_plugin_id=self.plugin_id,
+        )
+"""
+        methods.append(body)
+    body = '''
+    def create_actions(self) -> None:
+        """Add the plugin's actions to each selected panel."""
+'''
+    for target in options.targets:
+        target_actions = [
+            action
+            for action in options.actions
+            if target in (action.targets or options.targets)
+        ]
+        if not target_actions and target not in format_info_targets | set(
+            dialog_targets
+        ):
+            continue
+        body += f"""        handler = self.{target}panel.acthandler
+        with handler.new_menu(PLUGIN_NAME.replace("&", "&&")):
+"""
+        for action in target_actions:
+            if action.kind == "action":
+                body += f"""            handler.new_action(
+                {_python_string(action.label)},
+                triggered=self._action_{action.name},
+                select_condition="always",
+            )
+"""
+            else:
+                feature_id = _python_string(
+                    _single_file_feature_id(project, target, action)
+                )
+                body += f"            handler.action_for({feature_id})\n"
+        if target in format_info_targets:
+            body += """            handler.new_action(
+                _("About"),
+                triggered=self._show_format_info,
+                select_condition="always",
+            )
+"""
+        if target in dialog_targets:
+            body += """            handler.new_action(
+                "Open custom dialog",
+                triggered=self._open_custom_dialog,
+                select_condition="always",
+            )
+"""
+    methods.append(body)
+    definitions_text = "\n\n\n".join(definitions)
+    if definitions_text and not options.author:
+        definitions_text = "\n\n" + definitions_text
+    return "\n".join(imports) + "\n", definitions_text, "".join(methods)
+
+
+def render_single_file_plugin(
+    project: PluginProject, options: SingleFileOptions | None = None
+) -> str:
     """Return the source code of a single-file plugin.
 
-    With the ``processing`` capability, the plugin registers a sample NumPy
-    function as a processing of the signal or image panel, listed in its submenu
-    of the *Plugins* menu. Otherwise, the submenu holds an action showing a
-    message.
+    By default, the plugin registers a sample NumPy processing when it declares
+    the ``processing`` capability, or an action showing a message otherwise.
+    ``options`` selects composable actions, targets and optional UI blocks.
 
     Args:
         project: Plugin configuration
+        options: Optional skeleton options; None preserves the CLI template
 
     Returns:
         Source code of the ``<package>.py`` file
@@ -411,7 +870,24 @@ def render_single_file_plugin(project: PluginProject) -> str:
         ValueError: The module name does not start with ``datalab_``
     """
     _check_single_file_module(project)
-    if "processing" in project.capabilities:
+    capabilities_project = project
+    if options is not None:
+        if project.class_name in options.parameter_sets:
+            raise ValueError(
+                _("A parameter set name conflicts with the generated plugin class")
+            )
+        imports, function, methods = _render_custom_single_file(project, options)
+        capabilities = list(project.capabilities)
+        if any(action.kind != "action" for action in options.actions):
+            if "processing" not in capabilities:
+                capabilities.append("processing")
+        if options.file_format and "io" not in capabilities:
+            capabilities.append("io")
+        if tuple(capabilities) != project.capabilities:
+            capabilities_project = dataclasses.replace(
+                project, capabilities=tuple(capabilities)
+            )
+    elif "processing" in project.capabilities:
         imports, function, methods = _render_sample_processing(project)
     else:
         imports = _PLUGIN_IMPORT
@@ -419,7 +895,12 @@ def render_single_file_plugin(project: PluginProject) -> str:
     constants = _render_identity(project, _python_string)
     if function:
         constants += f"\n{function}"
-    return f'''"""DataLab plugin created by ``datalab-plugin create``.
+    heading = (
+        "DataLab plugin created by ``datalab-plugin create``."
+        if options is None
+        else "DataLab plugin."
+    )
+    return f'''"""{heading}
 
 DataLab loads this file from its plugin directory. After editing it, select
 **Plugins > Reload plugins** in DataLab to take the changes into account.
@@ -437,9 +918,9 @@ class {project.class_name}(PluginBase):
     PLUGIN_INFO = PluginInfo(
         id=PLUGIN_ID,
         name=PLUGIN_NAME,
-        version="0.1.0",
+        version={_python_string(options.version if options is not None else "0.1.0")},
         description=PLUGIN_DESCRIPTION,
-{_render_capabilities(project)}
+{_render_capabilities(capabilities_project)}
     )
 {methods}'''
 
@@ -458,7 +939,9 @@ def is_default_plugin_folder(folder: Path) -> bool:
     return normalized(folder) == normalized(get_default_plugin_folder())
 
 
-def create_single_file_plugin(project: PluginProject) -> Path:
+def create_single_file_plugin(
+    project: PluginProject, options: SingleFileOptions | None = None
+) -> Path:
     """Write a single-file plugin and return its path.
 
     The ``<package>.py`` file is written to ``project.destination``, created if
@@ -466,6 +949,7 @@ def create_single_file_plugin(project: PluginProject) -> Path:
 
     Args:
         project: Plugin configuration
+        options: Optional skeleton options; None preserves the CLI template
 
     Returns:
         Path of the plugin file
@@ -474,7 +958,7 @@ def create_single_file_plugin(project: PluginProject) -> Path:
         FileExistsError: The plugin file already exists
         ValueError: The module name does not start with ``datalab_``
     """
-    source = render_single_file_plugin(project)
+    source = render_single_file_plugin(project, options)
     folder = project.destination.resolve()
     path = folder / f"{project.package}.py"
     if path.exists():
@@ -930,6 +1414,38 @@ def _default_package(name: str) -> str:
     if not slug.startswith("datalab_"):
         slug = f"datalab_{slug}"
     return slug
+
+
+def default_single_file_module_name(name: str) -> str:
+    """Derive a discoverable module name from a plugin display name.
+
+    Raises:
+        ValueError: The name does not contain usable letters or digits
+    """
+    if not name.strip() or any(char in name for char in "\r\n"):
+        raise ValueError(_("Plugin name must be a non-empty single line"))
+    module = _default_package(name)
+    if module == PLUGIN_MODULE_PREFIX:
+        raise ValueError(_("Plugin name must contain letters or digits"))
+    return module
+
+
+def default_single_file_plugin_id(module_name: str) -> str:
+    """Derive the default stable plugin ID from a single-file module name.
+
+    Raises:
+        ValueError: The module name is invalid or has no plugin-specific suffix
+    """
+    if (
+        not _PACKAGE_PATTERN.fullmatch(module_name)
+        or not module_name.startswith(PLUGIN_MODULE_PREFIX)
+        or module_name == PLUGIN_MODULE_PREFIX
+    ):
+        raise ValueError(_("Invalid single-file plugin module name"))
+    plugin_id = _default_plugin_id(module_name)
+    if not _PLUGIN_ID_PATTERN.fullmatch(plugin_id):
+        raise ValueError(_("Cannot derive a valid plugin ID from the module name"))
+    return plugin_id
 
 
 def _default_plugin_id(package: str, github_account: str = "") -> str:

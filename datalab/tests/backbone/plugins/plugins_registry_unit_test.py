@@ -24,6 +24,7 @@ from datalab.plugins import (
     PluginInfo,
     PluginRegistry,
     discover_plugins,
+    get_plugin_search_paths,
     migrate_enabled_plugin_ids,
 )
 from datalab.plugins import base as plugin_base
@@ -921,8 +922,7 @@ def fixture_plugin_folders(
     monkeypatch.setattr(
         plugin_base.pkgutil,
         "iter_modules",
-        # pylint: disable-next=protected-access
-        lambda: iter_modules(plugin_base._get_plugin_search_paths()),
+        lambda: iter_modules(get_plugin_search_paths()),
     )
     monkeypatch.setattr(Conf.plugins_enabled, "get", lambda: True)
     PluginRegistry.clear_plugin_classes()
@@ -1143,8 +1143,7 @@ def test_plugin_search_paths_include_project_source_folders(
         plugin_base, "OTHER_PLUGINS_PATHLIST", [str(environment_project)]
     )
 
-    # pylint: disable-next=protected-access
-    paths = plugin_base._get_plugin_search_paths()
+    paths = get_plugin_search_paths()
     discover_plugins()
 
     assert paths == [
